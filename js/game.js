@@ -47,9 +47,9 @@ const BIOME_SPOTS = {
 };
 // Where each character's hand is in its art (fraction of width, fraction of height) and the art's width/height ratio.
 const CHAR_HAND = { tinker: [0.88, 0.544, 0.358], monk: [0.905, 0.535, 0.378], ranger: [0.93, 0.523, 0.486] };
-function tokenSVG([nx, ny]) {
+function tokenSVG([nx, ny], k = 1) {
   const id = S.char || 'ranger', [fx, fy, ar] = CHAR_HAND[id] || CHAR_HAND.ranger;
-  const h = 130, w = h * ar, x = nx - 40 - w, y = ny - h + 20;
+  const h = 130 * k, w = h * ar, x = nx - 40 * k - w, y = ny - h + 20 * k;
   const hx = x + fx * w, hy = y + fy * h, sl = h * 0.95;
   const ch = CHARACTERS.find(c => c.id === id) || CHARACTERS[0], st = STAFFS.find(z => z.id === S.staff) || STAFFS[0];
   return `<g class="token"><g class="bob">
@@ -455,8 +455,30 @@ function renderContinent() {
 
 /* ---------------- biome ---------------- */
 const portrait = () => window.innerHeight > window.innerWidth * 1.1;
-function biomePoints(n) {
+// The painted trail in each area background, traced in the 1600x900 map space (near end first).
+const TRAIL_SWEEP = [[186, 845], [559, 795], [932, 671], [1242, 590], [1304, 497], [1149, 404], [1180, 323], [1304, 261], [1335, 248]];
+const TRAILS = {
+  'windmill-meadows': [[0, 826], [311, 764], [559, 671], [807, 590], [1056, 528], [1211, 472], [1242, 397], [1130, 348], [1180, 292]],
+  'twin-falls': TRAIL_SWEEP, 'bridgewood': TRAIL_SWEEP, 'lighthouse-point': TRAIL_SWEEP, 'tidepools': TRAIL_SWEEP, 'whirlpool-bay': TRAIL_SWEEP,
+  'mirror-lake': [[186, 870], [155, 621], [311, 497], [559, 435], [807, 385], [1056, 323], [1149, 236]],
+};
+function alongTrail(line, count, from = 0.06) {
+  const seg = []; let total = 0;
+  for (let i = 1; i < line.length; i++) { const d = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); seg.push(d); total += d; }
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    let want = total * (from + (1 - from) * (count === 1 ? 1 : k / (count - 1))), i = 0;
+    while (i < seg.length - 1 && want > seg[i]) { want -= seg[i]; i++; }
+    const f = Math.min(1, want / seg[i]), a = line[i], b = line[i + 1];
+    out.push([Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f)]);
+  }
+  return out;
+}
+// Nodes further up the trail are drawn a little smaller, as if further away.
+const depth = (y, tall) => tall ? 1 : 0.68 + 0.32 * Math.min(1, y / 860);
+function biomePoints(n, id) {
   const pts = [], count = n + 1, tall = portrait();
+  if (!tall && TRAILS[id] && count > 1) return alongTrail(TRAILS[id], count);
   for (let i = 0; i < count; i++) {
     const t = count === 1 ? 0.5 : i / (count - 1);
     let x, y;
@@ -469,29 +491,29 @@ function biomePoints(n) {
 }
 function renderBiome() {
   const { ci, bi } = view, c = DATA[ci], b = c.biomes[bi];
-  const pts = biomePoints(b.nodes.length);
+  const pts = biomePoints(b.nodes.length, b.id), tall = portrait(), trailLine = !tall && TRAILS[b.id] ? TRAILS[b.id] : pts;
   const p = biomeProgress(b), freed = !!S.freed[b.id];
   const bossOpen = bossUnlocked(b);
   const areaLocked = !biomeUnlocked(ci, bi);
   const nextIdx = b.nodes.findIndex(n => !isDone(n.id));
   const tokenAt = nextIdx >= 0 ? pts[nextIdx] : pts[pts.length - 1];
   const nodesSVG = b.nodes.map((n, i) => {
-    const [x, y] = pts[i], done = isDone(n.id), fade = fadeLevel(n.id), st = starsOf(n.id);
+    const [x, y] = pts[i], done = isDone(n.id), fade = fadeLevel(n.id), st = starsOf(n.id), k = depth(y, tall);
     const fill = !done ? '#1a2030' : fade === 2 ? '#7d8796' : fade === 1 ? '#a9b8a0' : c.color;
     return `<g class="node ${fade ? 'faded' : ''}" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
-      ${i === nextIdx ? `<circle class="pulse" cx="${x}" cy="${y}" r="42" fill="none" stroke="${c.color}" stroke-width="4"/>` : ''}
-      <g class="ring"><circle cx="${x}" cy="${y}" r="34" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="5" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
-      <text x="${x}" y="${y + 9}" text-anchor="middle" font-size="26" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>
-      ${done ? `<text class="stars" x="${x}" y="${y + 58}" text-anchor="middle" font-size="20">${starStr(st)}</text>` : ''}</g>`;
+      ${i === nextIdx ? `<circle class="pulse" cx="${x}" cy="${y}" r="${42 * k}" fill="none" stroke="${c.color}" stroke-width="4"/>` : ''}
+      <g class="ring"><circle cx="${x}" cy="${y}" r="${34 * k}" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="5" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
+      <text x="${x}" y="${y + 9 * k}" text-anchor="middle" font-size="${26 * k}" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>
+      ${done ? `<text class="stars" x="${x}" y="${y + 56 * k}" text-anchor="middle" font-size="${20 * k}">${starStr(st)}</text>` : ''}</g>`;
   }).join('');
-  const [bx, by] = pts[pts.length - 1];
+  const [bx, by] = pts[pts.length - 1], bk = depth(by, tall);
   const bossCol = b.boss.kind === 'knot' ? '#9fb3d1' : b.boss.kind === 'warden' ? '#f2c46b' : '#c58af0';
   const bossLabel = b.boss.kind === 'knot' ? 'STILL KNOT' : b.boss.kind === 'warden' ? 'WARDEN' : 'FINAL';
   const bossSVG = `<g class="node boss ${bossOpen ? '' : S.explore ? 'locked peek' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
-    ${bossOpen && !freed ? `<circle class="pulse" cx="${bx}" cy="${by}" r="64" fill="none" stroke="${bossCol}" stroke-width="5"/>` : ''}
-    <g class="ring"><circle cx="${bx}" cy="${by}" r="54" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
-    <text x="${bx}" y="${by + 14}" text-anchor="middle" font-size="38" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
-    <text class="spot-sub" x="${bx}" y="${by + 88}" text-anchor="middle" font-size="20">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
+    ${bossOpen && !freed ? `<circle class="pulse" cx="${bx}" cy="${by}" r="${64 * bk}" fill="none" stroke="${bossCol}" stroke-width="5"/>` : ''}
+    <g class="ring"><circle cx="${bx}" cy="${by}" r="${54 * bk}" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
+    <text x="${bx}" y="${by + 14 * bk}" text-anchor="middle" font-size="${38 * bk}" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
+    <text class="spot-sub" x="${bx}" y="${by + 86 * bk}" text-anchor="middle" font-size="${20 * bk}">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
   // Color comes back as moves are learned, and drains again from moves left unpracticed.
   const tot = b.nodes.length + b.boss.phases.length;
   const live = (b.nodes.filter(n => isDone(n.id) && fadeLevel(n.id) < 2).length + phasesDone(b)) / tot;
@@ -502,9 +524,9 @@ function renderBiome() {
     ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
       extra: `<div style="width:160px" class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` })}
     <div class="map-wrap"><svg viewBox="${portrait() ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(smoothPath(pts))}
+      ${trailSVG(smoothPath(trailLine))}
       ${nodesSVG}${bossSVG}
-      ${tokenSVG(tokenAt)}
+      ${tokenSVG(tokenAt, depth(tokenAt[1], tall))}
     </svg></div></div>`;
   applyArt($('#bg'), 'bio-' + b.id);
   applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
