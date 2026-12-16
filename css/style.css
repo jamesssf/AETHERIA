@@ -100,7 +100,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 10px; }
 .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); border-radius: inherit; transition: width .6s; }
 .token { pointer-events: none; }
-.token image { animation: bob 2.4s ease-in-out infinite; }
+.token .bob { animation: bob 2.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-8px); } }
 
 /* ---------- modal ---------- */

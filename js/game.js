@@ -43,6 +43,18 @@ const BIOME_SPOTS = {
   stormspire: [[300, 760], [720, 720], [1120, 640], [1300, 420], [860, 330], [800, 130]],
   skyhold: [[800, 450]],
 };
+// Where each character's hand is in its art (fraction of width, fraction of height) and the art's width/height ratio.
+const CHAR_HAND = { tinker: [0.88, 0.544, 0.358], monk: [0.905, 0.535, 0.378], ranger: [0.93, 0.523, 0.486] };
+function tokenSVG([nx, ny]) {
+  const id = S.char || 'ranger', [fx, fy, ar] = CHAR_HAND[id] || CHAR_HAND.ranger;
+  const h = 130, w = h * ar, x = nx - 40 - w, y = ny - h + 20;
+  const hx = x + fx * w, hy = y + fy * h, sl = h * 0.95;
+  const ch = CHARACTERS.find(c => c.id === id) || CHARACTERS[0], st = STAFFS.find(z => z.id === S.staff) || STAFFS[0];
+  return `<g class="token"><g class="bob">
+    <image id="token" href="${charSVG(ch)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>
+    <image id="tokstaff" class="spin-staff" href="${staffSVG(st)}" x="${hx - sl / 2}" y="${hy - sl / 2}" width="${sl}" height="${sl}"/>
+  </g></g>`;
+}
 const RANKS = [[0, 'Apprentice'], [400, 'Spinner'], [1000, 'Weaver'], [1800, 'Flowkeeper'], [2400, 'Dragon Dancer']];
 
 /* ---------------- state ---------------- */
@@ -433,7 +445,7 @@ function renderBiome() {
     <div class="map-wrap"><svg viewBox="${portrait() ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
       <path class="trail" d="${smoothPath(pts)}"/>
       ${nodesSVG}${bossSVG}
-      <g class="token"><image id="tokstaff" class="spin-staff" href="${staffSVG(STAFFS.find(x => x.id === S.staff) || STAFFS[0])}" x="${tokenAt[0] - 115}" y="${tokenAt[1] - 215}" width="120" height="120"/><image id="token" href="${charSVG(CHARACTERS.find(x => x.id === S.char) || CHARACTERS[0])}" x="${tokenAt[0] - 95}" y="${tokenAt[1] - 150}" width="80" height="107"/></g>
+      ${tokenSVG(tokenAt)}
     </svg></div></div>`;
   applyArt($('#bg'), 'bio-' + b.id);
   applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
