@@ -471,6 +471,7 @@ const TRAILS = {
   'fountain-gorge': [[1490, 838], [1242, 745], [931, 671], [652, 590], [497, 484], [559, 385], [652, 298], [714, 236]],
   'stairs-of-the-sky': [[745, 880], [800, 760], [857, 652], [807, 528], [683, 490], [528, 435], [422, 391], [497, 348], [590, 304], [633, 261], [590, 232]],
   'matrix-gate': [[760, 880], [770, 780], [780, 690], [790, 610], [795, 545], [795, 500]],
+  'aurex-summit': [[830, 840], [652, 733], [497, 664], [422, 602], [400, 552], [480, 480], [608, 464], [704, 456], [768, 400], [860, 345], [928, 318]],
   'backwater-mangroves': [[994, 882], [1180, 795], [1366, 652], [1335, 578], [1118, 515], [932, 460], [900, 428], [1056, 373], [1025, 335], [869, 311], [776, 292], [621, 267], [590, 236]],
 };
 function alongTrail(line, count, from = 0.06) {
@@ -489,7 +490,7 @@ function alongTrail(line, count, from = 0.06) {
 const depth = (y, tall) => tall ? 1 : 0.68 + 0.32 * Math.min(1, y / 860);
 function biomePoints(n, id) {
   const pts = [], count = n + 1, tall = portrait();
-  if (!tall && TRAILS[id] && count > 1) return alongTrail(TRAILS[id], count);
+  if (!tall && TRAILS[id]) return alongTrail(TRAILS[id], count);
   for (let i = 0; i < count; i++) {
     const t = count === 1 ? 0.5 : i / (count - 1);
     let x, y;
@@ -538,11 +539,14 @@ function renderBiome() {
       ${tall ? '' : `<image id="bioimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG(b.id, PALETTES[c.id])}" style="filter:${filter}"/>`}
       ${trailSVG(smoothPath(trailLine))}
       ${nodesSVG}${bossSVG}
-      ${tokenSVG(tokenAt, depth(tokenAt[1], tall))}
+      ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall)); })()}
     </svg></div></div>`;
   applyArt($('#bg'), 'bio-' + b.id);
+  if (!tall) applyArt($('#bioimg'), 'bio-' + b.id, { attr: 'href' });
+  // After Aurex wakes, show the awake summit if that art exists.
+  if (freed && b.boss.kind === 'final') { applyArt($('#bg'), 'bio-' + b.id + '-awake'); if (!tall) applyArt($('#bioimg'), 'bio-' + b.id + '-awake', { attr: 'href' }); }
   // On wide screens the painting sits inside the same frame as the nodes, so they stay on its trail at any window size.
-  if (!tall) { applyArt($('#bioimg'), 'bio-' + b.id, { attr: 'href' }); $('#bg').classList.add('backdrop'); $('#bg').style.filter = `${filter === 'none' ? '' : filter + ' '}blur(22px) brightness(.6)`; }
+  if (!tall) { $('#bg').classList.add('backdrop'); $('#bg').style.filter = `${filter === 'none' ? '' : filter + ' '}blur(22px) brightness(.6)`; }
   applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
   applyArt($('#tokstaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'href' });
   wireTopbar(app, () => (c.biomes.length === 1 ? go('world') : go('continent', { ci })));
