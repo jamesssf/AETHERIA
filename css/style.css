@@ -140,3 +140,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .card { width: 100%; max-width: 330px; }
   .card .art { height: 220px; }
 }
+.spin-staff { animation: spin 2.6s linear infinite; transform-box: fill-box; transform-origin: center; }

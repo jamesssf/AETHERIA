@@ -431,10 +431,11 @@ function renderBiome() {
     <div class="map-wrap"><svg viewBox="${portrait() ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
       <path class="trail" d="${smoothPath(pts)}"/>
       ${nodesSVG}${bossSVG}
-      <g class="token"><image id="token" href="${charSVG(CHARACTERS.find(x => x.id === S.char) || CHARACTERS[0])}" x="${tokenAt[0] - 95}" y="${tokenAt[1] - 150}" width="80" height="107"/></g>
+      <g class="token"><image id="tokstaff" class="spin-staff" href="${staffSVG(STAFFS.find(x => x.id === S.staff) || STAFFS[0])}" x="${tokenAt[0] - 115}" y="${tokenAt[1] - 215}" width="120" height="120"/><image id="token" href="${charSVG(CHARACTERS.find(x => x.id === S.char) || CHARACTERS[0])}" x="${tokenAt[0] - 95}" y="${tokenAt[1] - 150}" width="80" height="107"/></g>
     </svg></div></div>`;
   applyArt($('#bg'), 'bio-' + b.id);
   applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
+  applyArt($('#tokstaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'href' });
   wireTopbar(app, () => (c.biomes.length === 1 ? go('world') : go('continent', { ci })));
   app.querySelectorAll('.node').forEach(g => {
     const isBoss = !!g.dataset.boss;
