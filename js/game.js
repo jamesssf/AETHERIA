@@ -530,12 +530,15 @@ function renderBiome() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(b.id, PALETTES[c.id])}');filter:${filter}"></div>
     ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
       extra: `<div style="width:160px" class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` })}
-    <div class="map-wrap"><svg viewBox="${portrait() ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
+    <div class="map-wrap"><svg viewBox="${tall ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
+      ${tall ? '' : `<image id="bioimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG(b.id, PALETTES[c.id])}" style="filter:${filter}"/>`}
       ${trailSVG(smoothPath(trailLine))}
       ${nodesSVG}${bossSVG}
       ${tokenSVG(tokenAt, depth(tokenAt[1], tall))}
     </svg></div></div>`;
   applyArt($('#bg'), 'bio-' + b.id);
+  // On wide screens the painting sits inside the same frame as the nodes, so they stay on its trail at any window size.
+  if (!tall) { applyArt($('#bioimg'), 'bio-' + b.id, { attr: 'href' }); $('#bg').classList.add('backdrop'); $('#bg').style.filter = `${filter === 'none' ? '' : filter + ' '}blur(22px) brightness(.6)`; }
   applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
   applyArt($('#tokstaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'href' });
   wireTopbar(app, () => (c.biomes.length === 1 ? go('world') : go('continent', { ci })));
