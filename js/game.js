@@ -87,7 +87,7 @@ function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeA
 function rng(seed) { let s = hash(seed) || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296; }
 
 /* ---------------- art loading ---------------- */
-const artCache = {};
+const artCache = {}, artReady = {};
 function loadArt(code, key) {
   const id = code + (key ? ':k' : '');
   if (artCache[id]) return artCache[id];
@@ -98,7 +98,7 @@ function loadArt(code, key) {
     img.onerror = () => tryExt(exts.slice(1)).then(resolve);
     img.src = `assets/${code}.${exts[0]}`;
   });
-  artCache[id] = tryExt(['png', 'jpg', 'webp']).then(img => img ? (key ? chromaKey(img) : img.src) : null);
+  artCache[id] = tryExt(['png', 'jpg', 'webp']).then(img => img ? (key ? chromaKey(img) : img.src) : null).then(url => { artReady[id] = url || ''; return url; });
   return artCache[id];
 }
 // Remove the flat green background from cut-out art (characters, staffs, bosses).
@@ -119,6 +119,14 @@ function chromaKey(img) {
   } catch (e) { return img.src; }
 }
 function applyArt(el, code, { key = false, attr = 'bg' } = {}) {
+  const set = url => {
+    if (attr === 'bg') el.style.backgroundImage = `url("${url}")`;
+    else if (attr === 'href') el.setAttribute('href', url);
+    else el.src = url;
+    el.dataset.real = '1';
+  };
+  const ready = artReady[code + (key ? ':k' : '')];
+  if (ready) return set(ready);
   loadArt(code, key).then(url => {
     if (!url || !el.isConnected) return;
     if (attr === 'bg') el.style.backgroundImage = `url("${url}")`;
@@ -348,12 +356,16 @@ function renderIntro() {
   const i = view.i || 0;
   const pals = [PALETTES.title, PALETTES.world, PALETTES.skyhold, PALETTES.stormspire, PALETTES.tidewild, PALETTES.greenreach];
   app.innerHTML = `<div class="screen intro-screen">
-    <div class="bg" id="bg" style="background-image:url('${sceneSVG('intro' + i, pals[i])}')"></div>
+    <div class="bg" id="bg" style="background-color:#000"></div>
     <div class="intro-controls"><button class="btn small" data-act="skip">Skip intro</button></div>
     <div class="caption">${esc(INTRO[i])}</div>
     <div class="dots">${INTRO.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
   </div>`;
-  applyArt($('#bg'), 'intro-' + (i + 1));
+  INTRO.forEach((_, k) => loadArt('intro-' + (k + 1)));
+  const bgEl = $('#bg');
+  if (artReady['intro-' + (i + 1)] === '') bgEl.style.backgroundImage = `url("${sceneSVG('intro' + i, pals[i])}")`;
+  else applyArt(bgEl, 'intro-' + (i + 1));
+  loadArt('intro-' + (i + 1)).then(u => { if (!u && bgEl.isConnected) bgEl.style.backgroundImage = `url("${sceneSVG('intro' + i, pals[i])}")`; });
   const next = () => {
     clearTimeout(renderIntro._t);
     if (i + 1 < INTRO.length) go('intro', { i: i + 1 });
