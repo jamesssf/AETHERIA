@@ -1032,9 +1032,9 @@ function renderJourney() {
         <g id="rider">
           ${jr.ride === 'wind' ? `<ellipse class="windcol" cx="0" cy="10" rx="46" ry="78" fill="url(#wg)"/>` : ''}
           ${jr.ride === 'walk' ? `<circle cx="34" cy="-56" r="34" fill="url(#lg)"/>` : ''}
-          ${jr.ride === 'boat' ? `<image id="boatimg" href="${boatSVG()}" x="-95" y="-40" width="190" height="107"/>` : ''}
-          <image id="jchar" href="${charSVG(ch)}" x="${jr.ride === 'boat' ? -22 : -26}" y="${jr.ride === 'boat' ? -95 : -110}" width="${jr.ride === 'boat' ? 44 : 52}" height="${jr.ride === 'boat' ? 100 : 118}" preserveAspectRatio="xMidYMax meet"/>
-          <image id="jstaff" class="spin-staff" href="${staffSVG(st)}" x="${jr.ride === 'boat' ? -4 : -2}" y="${jr.ride === 'boat' ? -82 : -100}" width="60" height="60"/>
+          <image id="jchar" href="${charSVG(ch)}" x="${jr.ride === 'boat' ? -68 : -26}" y="${jr.ride === 'boat' ? -100 : -110}" width="${jr.ride === 'boat' ? 44 : 52}" height="${jr.ride === 'boat' ? 100 : 118}" preserveAspectRatio="xMidYMax meet"/>
+          ${jr.ride === 'boat' ? `<image id="boatimg" href="${boatSVG()}" x="-85" y="-100" width="170" height="130"/>` : ''}
+          <image id="jstaff" class="spin-staff" href="${staffSVG(st)}" x="${jr.ride === 'boat' ? -52 : -2}" y="${jr.ride === 'boat' ? -88 : -100}" width="56" height="56"/>
         </g>
         <defs><radialGradient id="lg"><stop offset="0" stop-color="#7ff5e4" stop-opacity=".9"/><stop offset="1" stop-color="#7ff5e4" stop-opacity="0"/></radialGradient>
           <radialGradient id="wg"><stop offset="0" stop-color="#fff6d6" stop-opacity=".85"/><stop offset="1" stop-color="#c58af0" stop-opacity="0"/></radialGradient></defs>
