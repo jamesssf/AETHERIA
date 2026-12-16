@@ -31,7 +31,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .muted { color: var(--ink-dim); }
 
 /* ---------- top bar ---------- */
-.topbar { position: relative; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+.topbar { background: linear-gradient(180deg, rgba(8,10,16,.55), rgba(8,10,16,0)); position: relative; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
 .topbar .title { font-family: var(--display); font-size: 20px; font-weight: 700; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
 .topbar .sub { font-size: 13px; color: var(--ink-dim); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
 .topbar .spacer { flex: 1; }
@@ -141,3 +141,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .card .art { height: 220px; }
 }
 .spin-staff { animation: spin 2.6s linear infinite; transform-box: fill-box; transform-origin: center; }
+.bg.backdrop { filter: blur(22px) brightness(.6); transform: scale(1.08); }
+.map-wrap { top: 0; }

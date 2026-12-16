@@ -36,7 +36,7 @@ const PALETTES = {
   world: ['#cfe7ef', '#5f97b8', '#6f9f7e', '#4b7c68', '#2d5160'],
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
-const WORLD_SPOTS = { greenreach: [390, 640], tidewild: [1210, 630], stormspire: [800, 210], skyhold: [800, 430] };
+const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
 const BIOME_SPOTS = {
   greenreach: [[380, 660], [400, 270], [1160, 650], [1190, 270]],
   tidewild: [[240, 700], [230, 420], [400, 180], [720, 140], [1020, 170], [1320, 240], [1400, 500], [1240, 730], [840, 720]],
@@ -340,10 +340,11 @@ function renderWorld() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
+      <image id="mapimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG('world', PALETTES.world)}"/>
       <path class="trail" d="${smoothPath(order)}"/>
       ${spots.map(spotSVG).join('')}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world');
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world', { attr: 'href' }); $('#bg').classList.add('backdrop');
   wireTopbar(app, null);
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -371,11 +372,12 @@ function renderContinent() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(c.id, PALETTES[c.id])}')"></div>
     ${topbar({ back: true, title: c.name, sub: `${c.level} · ${st.done} of ${st.total} cleared` })}
     <div class="map-wrap"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
+      <image id="mapimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG(c.id, PALETTES[c.id])}"/>
       <path class="trail dim" d="${smoothPath(pts)}"/>
       <path class="trail" d="${smoothPath(pts.slice(0, Math.max(1, freedUpTo)))}"/>
       ${spots.map(spotSVG).join('')}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id);
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id, { attr: 'href' }); $('#bg').classList.add('backdrop');
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
