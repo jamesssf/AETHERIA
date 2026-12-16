@@ -207,3 +207,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .train-ctl .btn { padding: 12px 16px; font-size: 14px; }
 }
 .modal .video-box { width: min(calc(100% - 40px), calc((100vh - 440px) * 16 / 9)); min-width: min(100% - 40px, 420px); }
+
+/* ---------- journeys ---------- */
+.journey .speaker { position: absolute; left: 4vw; bottom: 0; height: 78vh; z-index: 2; display: flex; align-items: flex-end; }
+.journey .speaker img { max-height: 100%; max-width: 42vw; filter: drop-shadow(0 10px 30px rgba(0,0,0,.6)); animation: fadein 1s ease; }
+.journey .speech { position: absolute; right: 4vw; bottom: 7vh; width: min(620px, 54vw); z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 26px; backdrop-filter: blur(10px); box-shadow: 0 20px 60px rgba(0,0,0,.5); cursor: pointer; }
+.journey .speech .kicker { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.journey .speech p { font-family: var(--display); font-size: clamp(17px, 1.6vw, 22px); line-height: 1.55; margin: 10px 0 18px; min-height: 5.5em; }
+.journey-go { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 3; animation: fadein 1s ease 1.5s both; }
+.journey .caption { bottom: 13vh; }
+.windcol { animation: pulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.knot-banner { position: fixed; z-index: 30; left: 50%; top: 84px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; background: var(--panel-solid); border: 1px solid rgba(242,196,107,.5); border-radius: 18px; padding: 14px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.55); animation: drop .5s ease; transition: opacity .4s, transform .4s; }
+.knot-banner.out { opacity: 0; transform: translate(-50%, -20px); }
+.knot-banner h3 { margin: 2px 0; font-family: var(--display); font-size: 22px; }
+.knot-banner .kicker { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.kb-burst { font-size: 34px; color: var(--gold); }
+@keyframes drop { from { opacity: 0; transform: translate(-50%, -24px); } }
+@media (max-width: 700px) {
+  .journey .speaker { height: 46vh; left: 0; }
+  .journey .speech { left: 4vw; right: 4vw; width: auto; bottom: 4vh; }
+}
+.journey .speaker img { height: 100%; width: auto; }
+.journey .caption.top { top: 9vh; bottom: auto; }

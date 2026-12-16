@@ -243,9 +243,9 @@ const fadingMoves = () => MOVES.filter(x => !x.boss && fadeLevel(x.key) > 0);
 const combosUnlocked = () => S.unlockAll || !!S.freed.bridgewood;
 
 /* ---------------- navigation ---------------- */
-function go(screen, extra = {}) { stopTraining(); view = Object.assign({ screen }, extra); hideHover(); render(); }
+function go(screen, extra = {}) { stopTraining(); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
 function render() {
-  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos }[view.screen];
+  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, journey: renderJourney }[view.screen];
   fn();
 }
 function topbar({ back, title, sub, extra = '' }) {
@@ -679,6 +679,9 @@ function openBoss(ci, bi, ph) {
 }
 function victory(ci, bi) {
   const c = DATA[ci], b = c.biomes[bi], kind = b.boss.kind;
+  modalRoot.innerHTML = '';
+  if (kind === 'warden') return go('journey', { j: ci, stage: 0 });
+  if (kind === 'knot') return knotBanner(ci, bi);
   const nextC = DATA[ci + 1];
   const nextB = c.biomes[bi + 1];
   const copy = {
@@ -703,7 +706,7 @@ function openSettings() {
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
-      <div class="settings-row"><label>Story</label><button class="btn small" data-act="intro">Replay intro</button><button class="btn small" data-act="title">Title screen</button></div>
+      <div class="settings-row"><label>Story</label><button class="btn small" data-act="intro">Replay intro</button>${JOURNEYS.map((jr, k) => S.freed[DATA[k].biomes.slice(-1)[0].id] ? `<button class="btn small" data-journey="${k}">${jr.short}</button>` : '').join('')}<button class="btn small" data-act="title">Title screen</button></div>
       <div class="settings-row"><label>Save file</label><button class="btn small" data-act="export">Export progress</button><button class="btn small" data-act="import">Import progress</button><input id="file" type="file" accept="application/json" hidden></div>
       <div class="settings-row"><label>Danger</label><button class="btn small" data-act="reset">Erase all progress</button></div>
     </div>`, { onClose: render });
@@ -717,6 +720,7 @@ function openSettings() {
   r.querySelector('[data-act=char]').onclick = () => { modalRoot.innerHTML = ''; go('character'); };
   r.querySelector('[data-act=staff]').onclick = () => { modalRoot.innerHTML = ''; go('staff'); };
   r.querySelector('[data-act=intro]').onclick = () => { modalRoot.innerHTML = ''; go('intro', { i: 0 }); };
+  r.querySelectorAll('[data-journey]').forEach(b => b.onclick = () => { modalRoot.innerHTML = ''; go('journey', { j: +b.dataset.journey, stage: 0, replay: true }); });
   r.querySelector('[data-act=title]').onclick = () => { modalRoot.innerHTML = ''; go('title'); };
   r.querySelector('[data-act=export]').onclick = () => {
     const a = document.createElement('a');
@@ -932,6 +936,128 @@ function renderCombos() {
     startTraining(keys.map(byKey), `Combo ${+b.dataset.combo + 1}`, { combo: true, secs: Math.min(S.trainSecs, 45) });
   });
   const rr = app.querySelector('[data-act=reroll]'); if (rr) rr.onclick = () => { view.reroll = true; renderCombos(); };
+}
+
+/* ---------------- area boss banner ---------------- */
+function knotBanner(ci, bi) {
+  const c = DATA[ci], b = c.biomes[bi], nextB = c.biomes[bi + 1];
+  render();
+  const stars = b.nodes.reduce((a, n) => a + starsOf(n.id), 0), max = b.nodes.length * 3;
+  const el = document.createElement('div'); el.className = 'knot-banner';
+  el.innerHTML = `<div class="kb-burst">&#10022;</div><div><div class="kicker">Still Knot broken</div><h3>${esc(b.name)} is flowing again</h3>
+    <div class="muted">&#9733; ${stars} of ${max} stars here${stars < max ? ' · polish moves anytime for more' : ' · every move in flow'}</div></div>
+    ${nextB ? `<button class="btn primary small" data-act="next">On to ${esc(nextB.name)} &#8594;</button>` : ''}`;
+  document.body.appendChild(el);
+  const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 400); };
+  const t = setTimeout(kill, 7000);
+  const nb = el.querySelector('[data-act=next]');
+  if (nb) nb.onclick = () => { clearTimeout(t); el.remove(); go('biome', { ci, bi: bi + 1 }); };
+}
+
+/* ---------------- journeys between lands ---------------- */
+const JOURNEYS = [
+  { short: 'Sail to Tidewild', warden: 'boss-grove-warden', name: 'The Grove Warden', color: '#5f9c5a', leave: 'travel-1-leave', arrive: 'travel-1-arrive', ride: 'boat',
+    route: [[400, 640], [520, 690], [740, 725], [960, 700], [1110, 650]],
+    say: st => `The Stillness held me for a long time, and you broke it. You came to Greenreach with an empty staff and leave with ${st.moves} moves${st.flow ? `, ${st.flow} of them in flow` : ''}. My boat is yours. Sail east: the Tide Warden waits across the bay.`,
+    sail: 'Across the bay, the Grove Warden’s boat carries you east.',
+    arrive: 'Tidewild. Warm wind, salt air, and the Stillness thick in the jungle. Nine places to wake.' },
+  { short: 'Climb to Stormspire', warden: 'boss-tide-warden', name: 'The Tide Warden', color: '#3fc4a8', leave: 'travel-2-leave', arrive: 'travel-2-arrive', ride: 'walk',
+    route: [[1210, 590], [1290, 470], [1265, 350], [1200, 270], [1150, 215]],
+    say: st => `Salt and spin, the tide turns again because of you! ${st.moves} moves of Tidewild now answer to you, and you have practiced on ${st.days} different day${st.days === 1 ? '' : 's'}. Take my lantern. The mountain pass is dark, and the Storm Warden waits at the top.`,
+    sail: 'Lantern in hand, you climb the pass into the mountains.',
+    arrive: 'Stormspire. The air bites and the peaks are silent. Six places to wake on the climb to the Matrix Gate.' },
+  { short: 'Rise to the Skyhold', warden: 'boss-storm-warden', name: 'The Storm Warden', color: '#5fb6f0', leave: 'travel-3-leave', arrive: 'travel-3-arrive', ride: 'wind',
+    route: [[1150, 215], [1010, 120], [800, 95], [640, 150], [570, 215]],
+    say: st => `Few ever reach the Matrix Gate. You climbed it. ${st.total} moves now turn in your hands${st.combos ? `, and ${st.combos} combo${st.combos === 1 ? '' : 's'} flowed` : ''}. All three Wardens are free, and together we can lift you to the Skyhold. Aurex sleeps there still. Wake it.`,
+    sail: 'The three Wardens spin as one, and the wind lifts you into the sky.',
+    arrive: 'The Skyhold. Above the clouds, Aurex sleeps. One last dance to wake it.' },
+];
+let journeyRaf = 0;
+function journeyStats(ci) {
+  const inLand = MOVES.filter(x => x.ci === ci && !x.boss);
+  return { moves: inLand.filter(x => isDone(x.key)).length, flow: inLand.filter(x => starsOf(x.key) === 3).length,
+    days: S.days.length, combos: S.combos || 0, total: MOVES.filter(x => !x.boss && isDone(x.key)).length };
+}
+function renderJourney() {
+  const { j, stage } = view, jr = JOURNEYS[j], from = DATA[j], to = DATA[j + 1];
+  const next = () => go('journey', Object.assign({}, view, { stage: stage + 1 }));
+  const finish = () => to.biomes.length === 1 ? go('biome', { ci: j + 1, bi: 0 }) : go('continent', { ci: j + 1 });
+  const skip = `<div class="intro-controls"><button class="btn small" data-act="skip">Skip</button></div>`;
+  if (stage === 0) {
+    const text = jr.say(journeyStats(j));
+    app.innerHTML = `<div class="screen journey">
+      <div class="bg" id="bg" style="background-image:url('${sceneSVG('leave' + j, PALETTES[from.id])}')"></div>${skip}
+      <div class="speaker"><img id="wardenart" src="${charSVG({ color: jr.color })}" alt=""></div>
+      <div class="speech"><div class="kicker">${esc(jr.name)}, freed</div><p id="say"></p>
+        <button class="btn primary" data-act="next" style="visibility:hidden">Continue &#8594;</button></div></div>`;
+    applyArt($('#bg'), jr.leave); applyArt($('#wardenart'), jr.warden, { key: true, attr: 'src' });
+    // Type the words out, the way a character speaks; a click shows it all at once.
+    const p = $('#say'), btn = app.querySelector('[data-act=next]'); let n = 0;
+    const tick = () => { n += 2; p.textContent = text.slice(0, n); if (n < text.length) journeyRaf = requestAnimationFrame(tick); else btn.style.visibility = 'visible'; };
+    tick();
+    app.querySelector('.speech').onclick = e => { if (e.target === btn) return; cancelAnimationFrame(journeyRaf); p.textContent = text; btn.style.visibility = 'visible'; };
+    btn.onclick = next;
+  } else if (stage === 1) {
+    const d = smoothPath(jr.route);
+    const ch = CHARACTERS.find(c => c.id === S.char) || CHARACTERS[0], st = STAFFS.find(z => z.id === S.staff) || STAFFS[0];
+    const [fx, fy] = jr.route[0], [tx, ty] = jr.route[jr.route.length - 1];
+    const minx = Math.min(...jr.route.map(p => p[0])), maxx = Math.max(...jr.route.map(p => p[0]));
+    const miny = Math.min(...jr.route.map(p => p[1])), maxy = Math.max(...jr.route.map(p => p[1]));
+    // Frame the route, keeping 16:9.
+    let w = Math.max(maxx - minx + 420, 700), h = w * 9 / 16;
+    if (maxy - miny + 320 > h) { h = maxy - miny + 320; w = h * 16 / 9; }
+    const vx = Math.max(0, Math.min(1600 - w, (minx + maxx) / 2 - w / 2)), vy = Math.max(0, Math.min(900 - h, (miny + maxy) / 2 - h / 2));
+    app.innerHTML = `<div class="screen journey">
+      <div class="bg backdrop" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>${skip}
+      <div class="map-wrap"><svg id="jsvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
+        <image id="mapimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG('world', PALETTES.world)}"/>
+        <path id="jroute" class="trail-under" d="${d}"/><path class="trail dim" d="${d}"/><path id="jdone" class="trail" d="${d}"/>
+        <g id="rider">
+          ${jr.ride === 'wind' ? `<ellipse class="windcol" cx="0" cy="10" rx="46" ry="78" fill="url(#wg)"/>` : ''}
+          ${jr.ride === 'walk' ? `<circle cx="34" cy="-56" r="34" fill="url(#lg)"/>` : ''}
+          ${jr.ride === 'boat' ? `<image id="boatimg" href="${boatSVG()}" x="-95" y="-40" width="190" height="107"/>` : ''}
+          <image id="jchar" href="${charSVG(ch)}" x="${jr.ride === 'boat' ? -22 : -26}" y="${jr.ride === 'boat' ? -95 : -110}" width="${jr.ride === 'boat' ? 44 : 52}" height="${jr.ride === 'boat' ? 100 : 118}" preserveAspectRatio="xMidYMax meet"/>
+          <image id="jstaff" class="spin-staff" href="${staffSVG(st)}" x="${jr.ride === 'boat' ? -4 : -2}" y="${jr.ride === 'boat' ? -82 : -100}" width="60" height="60"/>
+        </g>
+        <defs><radialGradient id="lg"><stop offset="0" stop-color="#7ff5e4" stop-opacity=".9"/><stop offset="1" stop-color="#7ff5e4" stop-opacity="0"/></radialGradient>
+          <radialGradient id="wg"><stop offset="0" stop-color="#fff6d6" stop-opacity=".85"/><stop offset="1" stop-color="#c58af0" stop-opacity="0"/></radialGradient></defs>
+      </svg></div>
+      <div class="caption top">${esc(jr.sail)}</div></div>`;
+    applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world', { attr: 'href' });
+    applyArt($('#jchar'), 'char-' + ch.id, { key: true, attr: 'href' }); applyArt($('#jstaff'), 'staff-' + st.id, { key: true, attr: 'href' });
+    if (jr.ride === 'boat') applyArt($('#boatimg'), 'travel-boat', { key: true, attr: 'href' });
+    const svg = $('#jsvg'), route = $('#jroute'), done = $('#jdone'), rider = $('#rider'), L = route.getTotalLength();
+    done.style.strokeDasharray = `${L}`; done.style.strokeDashoffset = `${L}`;
+    const T0 = performance.now(), ZOOM = 1400, RIDE = 6500;
+    const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const frame = now => {
+      const t = now - T0;
+      const z = ease(Math.min(1, t / ZOOM));
+      svg.setAttribute('viewBox', `${vx * z} ${vy * z} ${1600 + (w - 1600) * z} ${900 + (h - 900) * z}`);
+      const r = ease(Math.max(0, Math.min(1, (t - ZOOM) / RIDE)));
+      const pt = route.getPointAtLength(r * L);
+      const bob = jr.ride === 'boat' ? Math.sin(t / 380) * 4 : jr.ride === 'walk' ? -Math.abs(Math.sin(t / 220)) * 5 : Math.sin(t / 300) * 6;
+      const flip = jr.route[jr.route.length - 1][0] < jr.route[0][0] && jr.ride !== 'wind' ? -1 : 1;
+      rider.setAttribute('transform', `translate(${pt.x} ${pt.y + bob}) scale(${flip} 1)`);
+      done.style.strokeDashoffset = `${L * (1 - r)}`;
+      if (t < ZOOM + RIDE + 900) journeyRaf = requestAnimationFrame(frame); else next();
+    };
+    journeyRaf = requestAnimationFrame(frame);
+    app.querySelector('.journey').onclick = e => { if (!e.target.closest('[data-act=skip]')) next(); };
+  } else {
+    app.innerHTML = `<div class="screen intro-screen journey">
+      <div class="bg" id="bg" style="background-image:url('${sceneSVG('arrive' + j, PALETTES[to.id])}')"></div>${skip}
+      <div class="caption">${esc(jr.arrive)}</div>
+      <div class="journey-go"><button class="btn primary" data-act="next">Enter ${esc(to.name)} &#8594;</button></div></div>`;
+    applyArt($('#bg'), jr.arrive);
+    app.querySelector('[data-act=next]').onclick = finish;
+  }
+  const sk = app.querySelector('[data-act=skip]'); if (sk) sk.onclick = e => { e.stopPropagation(); finish(); };
+}
+function boatSVG() {
+  return svgURI(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 107"><path d="M10 60 L180 60 L160 95 L30 95 Z" fill="#7a5230" stroke="#3a2614" stroke-width="3"/>
+    <path d="M95 8 L95 60" stroke="#3a2614" stroke-width="4"/><path d="M98 12 Q150 34 100 56 Z" fill="#f3e9d2" stroke="#b9a988" stroke-width="2"/>
+    <path d="M180 60 q12 -14 2 -26 q-8 8 -10 20" fill="#7a5230" stroke="#3a2614" stroke-width="2"/></svg>`);
 }
 
 let lastPortrait = portrait();
