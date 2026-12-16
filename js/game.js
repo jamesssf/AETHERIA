@@ -465,6 +465,8 @@ const TRAILS = {
   'pivot-isles': [[360, 625], [520, 590], [700, 550], [840, 508], [800, 472], [900, 458], [1010, 440], [1130, 440], [1240, 455], [1300, 475]],
   'corkscrew-caves': [[330, 680], [560, 760], [850, 810], [1100, 780], [1250, 690], [1060, 630], [955, 560], [990, 510], [900, 478], [845, 445], [900, 405]],
   'coral-deep': [[80, 520], [400, 490], [800, 470], [1150, 440], [1380, 400], [1300, 360], [1000, 345], [700, 330], [450, 320], [330, 320]],
+  'propeller-cliffs': [[580, 880], [440, 750], [300, 640], [240, 560], [280, 495], [350, 440], [410, 400], [360, 372], [280, 350], [260, 330]],
+  'glacier-looms': [[850, 890], [900, 800], [930, 720], [860, 670], [740, 627], [760, 590], [853, 573], [835, 552]],
   'backwater-mangroves': [[994, 882], [1180, 795], [1366, 652], [1335, 578], [1118, 515], [932, 460], [900, 428], [1056, 373], [1025, 335], [869, 311], [776, 292], [621, 267], [590, 236]],
 };
 function alongTrail(line, count, from = 0.06) {
@@ -518,7 +520,7 @@ function renderBiome() {
     ${bossOpen && !freed ? `<circle class="pulse" cx="${bx}" cy="${by}" r="${64 * bk}" fill="none" stroke="${bossCol}" stroke-width="5"/>` : ''}
     <g class="ring"><circle cx="${bx}" cy="${by}" r="${54 * bk}" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
     <text x="${bx}" y="${by + 14 * bk}" text-anchor="middle" font-size="${38 * bk}" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
-    <text class="spot-sub" x="${bx}" y="${by + 86 * bk}" text-anchor="middle" font-size="${20 * bk}">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
+    <text class="spot-sub" x="${bx}" y="${by - 70 * bk}" text-anchor="middle" font-size="${20 * bk}">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
   // Color comes back as moves are learned, and drains again from moves left unpracticed.
   const tot = b.nodes.length + b.boss.phases.length;
   const live = (b.nodes.filter(n => isDone(n.id) && fadeLevel(n.id) < 2).length + phasesDone(b)) / tot;
