@@ -38,7 +38,7 @@ const PALETTES = {
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
 const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
 const BIOME_SPOTS = {
-  greenreach: [[380, 660], [400, 270], [1160, 650], [1190, 270]],
+  greenreach: [[400, 640], [440, 345], [1090, 700], [1250, 290]],
   tidewild: [[240, 700], [230, 420], [400, 180], [720, 140], [1020, 170], [1320, 240], [1400, 500], [1240, 730], [840, 720]],
   stormspire: [[300, 760], [720, 720], [1120, 640], [1300, 420], [860, 330], [800, 130]],
   skyhold: [[800, 450]],
