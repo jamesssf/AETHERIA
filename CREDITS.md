@@ -1,7 +1,7 @@
 # Credits and source notes
 
-- Skill-tree curriculum, skill names, progression tiers, source diagrams, and lesson references: MasterFlowArts by Jed Fowler, using the user's supplied revised and advanced diagrams.
-- Demonstration and tutorial videos: embedded from YouTube / MasterFlowArts; videos remain hosted by their original publisher.
-- Fantasy world map, character illustrations, UI styling, and original game fiction: created for this Aetheria project.
+- Skill-tree curriculum, names, progression tiers, and lesson references: MasterFlowArts by Jed Fowler, based on the revised and advanced diagrams supplied by the user.
+- Demonstration/tutorial videos remain hosted by YouTube / MasterFlowArts and are embedded at their original URLs.
+- Fantasy world, visual style, SVG map scenery, and original interface artwork: created for this Aetheria project.
 
 Aetheria is an independent learning companion and is not affiliated with MasterFlowArts. It does not replace the technical demonstrations in the original videos.

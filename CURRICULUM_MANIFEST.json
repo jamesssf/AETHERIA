@@ -8,9 +8,17 @@
     "vertical": "Advanced Vertical and Other diagram"
   },
   "map_placements": {
-    "horizontal": 57, "chi": 57, "vertical": 52, "total": 166,
+    "horizontal": 57,
+    "chi": 57,
+    "vertical": 52,
+    "total": 166,
     "unique_nodes": 161,
-    "shared_nodes": ["orientation", "c1", "c2", "c3"]
+    "shared_nodes": [
+      "orientation",
+      "c1",
+      "c2",
+      "c3"
+    ]
   },
   "video_coverage": {
     "lesson_page_clip_placements": 156,
@@ -23,6 +31,5 @@
     "unreconciled_unique_ids_against_reported_target": 9,
     "extra_homepage_video_not_a_skill_node": 1
   },
-  "node_strategy": "The uploaded diagrams define progression. Distinct named techniques found in lesson pages are child nodes under the closest relevant tree parent; direction/grip/demo variants are grouped under the technique.",
-  "note": "The channel playlist page does not expose all individual video rows in the current retrieval path. Four 17.0 Horizontal Chi Weave directions have dedicated child nodes but their direct iframe IDs remain unresolved. Five additional playlist items are not yet individually identified; no titles or IDs are fabricated."
+  "note": "The user-supplied diagrams define progression. The YouTube playlists provide lesson videos for the matching nodes; they do not define progression order. Four Horizontal Chi Weave directions are represented as nodes but their direct iframe IDs remain unresolved; five further playlist entries remain to be identified. No identifiers are fabricated."
 }

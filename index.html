@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09101e">
+<title>Aetheria — The Turning Flame</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{--ink:#f5f3ee;--muted:#bac7d7;--gold:#ffd477;--gold2:#e9a83f;--teal:#6ee8df;--purple:#bba1ff;--bg:#08101d;--panel:rgba(8,15,30,.88);--line:rgba(255,255,255,.14);--shadow:0 18px 50px rgba(0,0,0,.4)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:Manrope,system-ui,sans-serif}body{overflow-x:hidden}button{font:inherit;cursor:pointer}a{color:#9ef5ea;text-decoration:none}a:hover{text-decoration:underline}.hidden{display:none!important}
+#app{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#182848 0%,#08101d 65%)}
+.topbar{height:74px;padding:12px 24px;display:flex;align-items:center;gap:18px;background:linear-gradient(180deg,rgba(4,9,18,.96),rgba(4,9,18,.56));border-bottom:1px solid rgba(255,255,255,.08);position:relative;z-index:10}
+.brand{display:flex;align-items:center;gap:11px;min-width:230px}.brand-mark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#f4c870,#9f5b25);box-shadow:0 0 22px rgba(247,181,82,.32);font-size:23px}.brand-title{font-family:Cinzel,serif;font-size:19px;font-weight:800;letter-spacing:2px}.brand-sub{font-size:9px;letter-spacing:2.5px;color:#b2c0d1;margin-top:2px}
+.realm-switch{display:flex;gap:6px;background:rgba(255,255,255,.055);border:1px solid var(--line);border-radius:999px;padding:5px}.realm-switch button{border:0;color:#d2d9e4;background:transparent;border-radius:999px;padding:9px 17px;font-size:11px;letter-spacing:1px;font-weight:800;text-transform:uppercase}.realm-switch button.active{background:linear-gradient(135deg,#f1c36b,#d18b3a);color:#20170b;box-shadow:0 3px 18px rgba(236,168,68,.25)}
+.top-spacer{flex:1}.stat-pill{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:12px;font-weight:800}.stat-pill strong{color:var(--gold)}.top-action{border:1px solid var(--line);color:var(--ink);background:rgba(255,255,255,.06);border-radius:12px;padding:10px 14px;font-weight:800;font-size:11px;letter-spacing:.5px}.top-action:hover{background:rgba(255,255,255,.13)}
+.map-wrap{padding:0 18px 24px;max-width:1800px;margin:0 auto}.map-heading{display:flex;align-items:end;justify-content:space-between;padding:18px 6px 12px;gap:16px}.eyebrow{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#a8d8d9;font-weight:800}.map-heading h1{margin:4px 0 0;font-family:Cinzel,serif;font-size:clamp(22px,2.4vw,34px);letter-spacing:.7px}.map-heading p{margin:5px 0 0;color:#b9c6d6;font-size:12px}.realm-note{display:flex;gap:8px;align-items:center;color:#dce5ef;font-size:11px;background:rgba(8,15,30,.6);border:1px solid var(--line);border-radius:99px;padding:9px 13px;white-space:nowrap}
+.map-stage{height:min(88vh,1080px);min-height:760px;position:relative;border:1px solid rgba(255,255,255,.18);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);isolation:isolate;background:#121e32}
+.map-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 52%;z-index:0;filter:saturate(.98) contrast(1.04)}
+.map-vignette{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(5,11,21,.33),transparent 25%,rgba(4,10,20,.15) 65%,rgba(4,10,20,.52)),linear-gradient(90deg,rgba(3,9,18,.32),transparent 45%,rgba(3,9,18,.12))}
+.region-plaque{position:absolute;z-index:2;top:3.2%;transform:translateX(-50%);text-align:center;padding:8px 13px 7px;border:1px solid rgba(255,224,164,.4);border-radius:10px;background:rgba(7,13,25,.55);backdrop-filter:blur(8px);box-shadow:0 6px 22px rgba(0,0,0,.18);pointer-events:none}.region-plaque b{font-family:Cinzel,serif;font-size:clamp(9px,1vw,13px);letter-spacing:.7px;color:#ffe6b0;display:block;white-space:nowrap}.region-plaque span{font-size:8px;letter-spacing:1.4px;text-transform:uppercase;color:#c1d3df}
+#mapPath{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}.path-base{fill:none;stroke:rgba(19,20,28,.72);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.path-glow{fill:none;stroke:rgba(255,222,149,.95);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 9;filter:drop-shadow(0 0 5px rgba(255,211,123,.9))}.node-layer{position:absolute;inset:0;z-index:3}
+.level-node{position:absolute;width:62px;height:62px;transform:translate(-50%,-50%);border:0;background:transparent;color:white;padding:0;z-index:3;transition:transform .18s,filter .18s;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}.level-node:hover{transform:translate(-50%,-50%) scale(1.13);z-index:5}.node-orb{position:absolute;inset:3px;border-radius:50%;display:grid;place-items:center;border:3px solid rgba(255,255,255,.78);background:radial-gradient(circle at 34% 25%,#fff5c7 0 4%,#e7b95f 18%,#9d592e 58%,#452b32 100%);box-shadow:inset 0 -7px 12px rgba(0,0,0,.36),0 0 0 5px rgba(248,211,139,.16),0 0 22px rgba(255,199,94,.38)}.node-num{font-family:Cinzel,serif;font-size:15px;font-weight:800;color:#2c1c11;text-shadow:0 1px rgba(255,255,255,.35)}.node-glyph{position:absolute;right:-3px;top:-7px;font-size:18px;text-shadow:0 2px 5px #111}.node-label{position:absolute;top:61px;left:50%;transform:translateX(-50%);width:max-content;max-width:154px;text-align:center;padding:5px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.22);background:rgba(5,11,20,.76);backdrop-filter:blur(5px);font-size:10px;line-height:1.25;font-weight:800;letter-spacing:.1px;color:#fff;white-space:normal;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.level-node.locked{filter:grayscale(.9) brightness(.62) drop-shadow(0 5px 4px rgba(0,0,0,.4));cursor:not-allowed}.level-node.locked .node-orb{background:radial-gradient(circle at 34% 25%,#bbc1cd,#6b7789 55%,#273244);border-color:#aab4c3;box-shadow:inset 0 -7px 12px rgba(0,0,0,.5),0 0 0 4px rgba(100,115,130,.15)}.level-node.locked .node-num{color:#273143}.level-node.locked .node-label{color:#c3ccd7}.level-node.completed .node-orb{background:radial-gradient(circle at 35% 24%,#eaffd6,#83ddaa 38%,#176a69 78%);border-color:#d0ffdc;box-shadow:0 0 0 5px rgba(105,245,194,.2),0 0 25px rgba(70,255,197,.45),inset 0 -7px 12px rgba(0,0,0,.2)}.level-node.completed .node-num{color:#103d37}.level-node.current .node-orb{animation:pulse 1.6s ease-in-out infinite;box-shadow:0 0 0 7px rgba(255,217,130,.24),0 0 36px rgba(255,205,94,.75),inset 0 -7px 12px rgba(0,0,0,.2)}.level-node.boss .node-orb{background:radial-gradient(circle at 34% 25%,#ffd6d7,#db647c 35%,#6e1f4b 80%);border-color:#ffd5d8;box-shadow:0 0 0 5px rgba(239,96,132,.2),0 0 24px rgba(232,77,117,.52),inset 0 -7px 12px rgba(0,0,0,.3)}.level-node.boss.completed .node-orb{background:radial-gradient(circle at 34% 25%,#eaffd6,#83ddaa 38%,#176a69 78%)}.level-node.boss .node-num{color:#4e102c}.level-node.boss.locked{filter:grayscale(1) brightness(.6)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.map-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 5px 0;color:#bdcada;font-size:11px}.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.legend span{display:flex;align-items:center;gap:5px}.legend i{width:9px;height:9px;border-radius:50%;display:inline-block;background:#75d8a4}.legend .gold{background:#f1c568}.legend .grey{background:#8794a5}.map-tip{color:#f8db99}
+/* Lesson view */
+.lesson-overlay{position:fixed;inset:0;z-index:30;background:radial-gradient(ellipse at 45% 10%,rgba(36,59,91,.9),rgba(5,9,18,.98) 70%);display:flex;flex-direction:column;padding:16px 20px 20px;overflow:auto}.lesson-top{height:54px;display:flex;align-items:center;gap:14px;flex-shrink:0}.back-btn{border:1px solid var(--line);background:rgba(255,255,255,.07);color:white;padding:9px 13px;border-radius:11px;font-size:11px;font-weight:800}.lesson-breadcrumb{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#a9c0d4}.lesson-top-spacer{flex:1}.lesson-counter{font-size:11px;color:#e8d8b3;font-weight:800;background:rgba(255,255,255,.07);border:1px solid var(--line);padding:8px 12px;border-radius:99px}
+.lesson-header{padding:8px 2px 14px;display:flex;align-items:end;justify-content:space-between;gap:12px}.lesson-header h2{font:700 clamp(23px,2.5vw,34px) Cinzel,serif;margin:3px 0 0}.lesson-header p{margin:4px 0 0;font-size:12px;color:#b9c8d9}.tier-tag{border:1px solid rgba(255,216,150,.4);border-radius:9px;padding:7px 10px;color:#ffdf9f;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:800;white-space:nowrap}
+.lesson-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.72fr) minmax(290px,.78fr);gap:17px}.player-column{min-width:0;display:flex;flex-direction:column;gap:12px}.player-card{background:#03070e;border:1px solid rgba(255,255,255,.2);border-radius:18px;overflow:hidden;box-shadow:0 20px 70px rgba(0,0,0,.45);position:relative}.player-head{height:42px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#121e31,#0b1220);border-bottom:1px solid rgba(255,255,255,.1)}.player-head strong{font-size:11px;letter-spacing:1.3px;text-transform:uppercase}.loop-badge{display:flex;gap:6px;align-items:center;font-size:10px;font-weight:800;letter-spacing:.5px;color:#bdf4df}.loop-badge b{font-size:17px;color:#6fe8c7}.video-frame{width:100%;aspect-ratio:16/9;background:radial-gradient(ellipse at center,#1a3250,#070d17 70%);position:relative}.video-frame iframe{width:100%;height:100%;border:0;display:block}.video-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px}.empty-inner{max-width:500px}.empty-icon{font-size:45px;margin-bottom:8px;filter:drop-shadow(0 0 16px #68dfda)}.empty-inner h3{font:700 22px Cinzel,serif;margin:0 0 8px}.empty-inner p{color:#b8c7d9;font-size:12px;line-height:1.65}.source-link{display:inline-flex;margin-top:8px;padding:9px 13px;border:1px solid rgba(124,233,219,.48);border-radius:9px;color:#a7f4e8;font-size:11px;font-weight:800;background:rgba(44,144,140,.12)}
+.player-controls{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:11px 13px;background:linear-gradient(90deg,#111c2d,#0b1422)}.clip-info{min-width:150px;flex:1}.clip-info small{display:block;color:#9fb1c6;font-size:9px;letter-spacing:1.2px;text-transform:uppercase}.clip-info strong{font-size:12px;display:block;margin-top:3px}.control-buttons{display:flex;gap:8px}.btn{border:1px solid var(--line);background:rgba(255,255,255,.07);color:#f5f5f1;border-radius:10px;padding:10px 14px;font-size:11px;font-weight:800;transition:.15s}.btn:hover{background:rgba(255,255,255,.14);transform:translateY(-1px)}.btn.primary{background:linear-gradient(135deg,#f7d07c,#da9842);color:#26190b;border-color:#ffdb92;box-shadow:0 4px 15px rgba(236,169,75,.22)}.btn.success{background:linear-gradient(135deg,#83f1c7,#2fbba6);color:#062b2a;border-color:#b5ffe2}.btn.small{padding:7px 10px;font-size:10px}.clip-strip{display:flex;gap:7px;overflow-x:auto;padding:0 2px 6px}.clip-chip{white-space:nowrap;border:1px solid var(--line);background:rgba(255,255,255,.055);border-radius:999px;color:#c6d2e0;padding:7px 11px;font-size:10px;font-weight:700}.clip-chip.active{background:rgba(245,201,116,.16);border-color:rgba(245,201,116,.7);color:#ffe6b2}.clip-chip.done{color:#9bf0c5;border-color:rgba(105,230,166,.45)}
+.side-panel{min-width:0;background:linear-gradient(155deg,rgba(18,30,50,.94),rgba(8,14,27,.96));border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:14px;display:flex;flex-direction:column;box-shadow:0 16px 50px rgba(0,0,0,.3);min-height:0}.scene-card{height:230px;min-height:170px;position:relative;overflow:hidden;border-radius:13px;background:radial-gradient(ellipse at 50% 75%,rgba(62,135,146,.55),transparent 55%),linear-gradient(145deg,#233a5c,#131b35 60%,#2c1744);border:1px solid rgba(143,219,220,.2);display:flex;align-items:center;justify-content:center}.scene-stars{position:absolute;inset:0;background-image:radial-gradient(#fff 1px,transparent 1px),radial-gradient(#ffd887 1px,transparent 1px);background-size:37px 37px,61px 61px;background-position:0 0,19px 12px;opacity:.24}.scene-moon{position:absolute;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f9e8c7,#84bcc1 70%,#397d8b);box-shadow:0 0 50px rgba(112,240,228,.28);right:16%;top:14%}.hero{position:absolute;bottom:12px;left:31%;width:114px;height:168px;z-index:3;animation:hero-bob 2.7s ease-in-out infinite}.hero-head{position:absolute;left:46px;top:4px;width:26px;height:31px;border-radius:45% 45% 42% 42%;background:linear-gradient(135deg,#eacb9d,#9d7658);border:2px solid #3b2b36}.hero-hood{position:absolute;left:39px;top:-5px;width:40px;height:40px;border-radius:55% 55% 26% 26%;background:linear-gradient(145deg,#d7b16d,#5f4565);clip-path:polygon(50% 0,100% 22%,90% 100%,10% 100%,0 22%)}.hero-body{position:absolute;left:32px;top:34px;width:57px;height:76px;background:linear-gradient(110deg,#263f56,#111b35);clip-path:polygon(25% 0,75% 0,100% 100%,0 100%);border-bottom:5px solid #d5a85e}.hero-cape{position:absolute;left:28px;top:47px;width:66px;height:95px;background:linear-gradient(140deg,#9069a5,#252346);clip-path:polygon(24% 0,77% 0,100% 100%,0 83%);opacity:.85}.hero-arm{position:absolute;top:50px;width:18px;height:67px;background:#b58b69;border-radius:12px;transform-origin:top center}.hero-arm.left{left:30px;transform:rotate(39deg)}.hero-arm.right{right:13px;transform:rotate(-48deg)}.hero-leg{position:absolute;top:103px;width:19px;height:56px;background:#202a44;border-radius:8px;transform-origin:top center}.hero-leg.left{left:39px;transform:rotate(8deg)}.hero-leg.right{left:64px;transform:rotate(-10deg)}.staff{position:absolute;left:8px;top:43px;width:155px;height:5px;border-radius:99px;background:linear-gradient(90deg,#d5ffff,#69eddd,#ffc96e,#fff6d8);box-shadow:0 0 8px #85fff0,0 0 18px #67dcd5;transform-origin:center;animation:staff-spin 1.2s linear infinite}.staff:before,.staff:after{content:"";position:absolute;top:-5px;width:14px;height:14px;border-radius:50%;background:#fff1b6;box-shadow:0 0 13px #ffce73}.staff:before{left:-3px}.staff:after{right:-3px}.dragon-buddy{position:absolute;z-index:4;right:8%;bottom:28px;font-size:55px;filter:drop-shadow(0 0 12px #74f6e9);animation:dragon-float 2.8s ease-in-out infinite}.dragon-buddy:after{content:"✦";position:absolute;color:#ffe18b;font-size:15px;right:0;top:-3px;animation:spark 1.3s infinite}.scene-caption{position:absolute;left:10px;bottom:8px;font-size:9px;letter-spacing:2px;color:#d3e9f1;text-transform:uppercase;z-index:5}.scene-boss .hero{animation:hero-fight .75s ease-in-out infinite alternate}.scene-boss .staff{animation-duration:.43s}.scene-boss .dragon-buddy{right:5%;font-size:48px}.shadow-boss{position:absolute;right:13%;bottom:20px;width:105px;height:150px;background:linear-gradient(160deg,#31224f,#0c1124);clip-path:polygon(50% 0,78% 16%,90% 50%,100% 100%,0 100%,10% 48%,22% 15%);filter:drop-shadow(0 0 20px #e24c8e);opacity:0;transform:translateX(70px) scale(.7);z-index:2}.shadow-boss:before{content:"";position:absolute;left:25px;top:31px;width:55px;height:7px;background:linear-gradient(90deg,#ff5d90,transparent);box-shadow:0 0 12px #ff5d90}.scene-boss .shadow-boss{opacity:.95;transform:translateX(0) scale(1);animation:boss-loom 2.8s ease-in-out infinite alternate}.lesson-details{padding:12px 3px 4px;overflow:auto}.lesson-details .section-mini{font-size:9px;letter-spacing:1.7px;text-transform:uppercase;color:#96d9db;font-weight:800}.lesson-details h3{font:700 22px Cinzel,serif;margin:5px 0 5px}.lesson-details p{margin:0;color:#becbd9;font-size:11px;line-height:1.6}.meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.meta-badge{font-size:9px;border:1px solid var(--line);border-radius:99px;padding:5px 8px;color:#d5e0ec;background:rgba(255,255,255,.04)}.prereq-text{margin-top:9px;font-size:10px;color:#f5d899}.source-row{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.source-row a{font-size:10px;font-weight:800}.side-bottom{margin-top:auto;padding-top:10px}.progress-track{height:6px;border-radius:99px;background:rgba(255,255,255,.13);overflow:hidden;margin:6px 0 9px}.progress-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#69e5d5,#ffd078);width:0;transition:width .25s}.side-bottom .rowline{display:flex;justify-content:space-between;color:#aebdce;font-size:9px;letter-spacing:.5px}
+/* boss intro and victory */
+.cinematic{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(ellipse at center,#211a39 0%,#080d19 68%);overflow:hidden}.cinematic:before{content:"";position:absolute;inset:-30%;background:conic-gradient(from 0deg,transparent,#8255bf33,transparent,#e7a64b22,transparent);animation:slow-spin 10s linear infinite}.cinematic-card{position:relative;z-index:2;text-align:center;max-width:720px;padding:25px}.cinematic-eyebrow{font-size:10px;letter-spacing:4px;color:#edcb91;text-transform:uppercase}.cinematic-title{font:800 clamp(32px,5vw,62px) Cinzel,serif;margin:12px 0;text-shadow:0 4px 22px rgba(0,0,0,.8)}.cinematic-copy{color:#cbd4e0;font-size:13px;line-height:1.7;max-width:560px;margin:0 auto 17px}.boss-portrait{font-size:clamp(88px,15vw,150px);filter:drop-shadow(0 0 30px rgba(212,78,147,.65));animation:boss-float 2.3s ease-in-out infinite}.cinematic .btn{margin:4px}.cinematic .skip{background:transparent}.win-flare{font-size:78px;animation:win-flare .8s ease-out infinite alternate;filter:drop-shadow(0 0 25px #f9d47d)}
+@keyframes hero-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}@keyframes staff-spin{0%{transform:rotate(8deg)}50%{transform:rotate(188deg)}100%{transform:rotate(368deg)}}@keyframes dragon-float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-13px) rotate(5deg)}}@keyframes spark{0%,100%{opacity:.2;transform:scale(.6) rotate(0)}50%{opacity:1;transform:scale(1.2) rotate(100deg)}}@keyframes hero-fight{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-10px) rotate(5deg)}}@keyframes boss-loom{from{transform:translateY(0) scale(.92)}to{transform:translateY(-8px) scale(1.08)}}@keyframes slow-spin{to{transform:rotate(360deg)}}@keyframes boss-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-12px) scale(1.05)}}@keyframes win-flare{to{transform:scale(1.18) rotate(6deg)}}
+/* codex */
+.drawer-backdrop{position:fixed;inset:0;z-index:45;background:rgba(1,4,10,.72);backdrop-filter:blur(6px);display:flex;justify-content:flex-end}.codex-drawer{width:min(720px,94vw);height:100%;overflow:auto;background:#0b1526;border-left:1px solid var(--line);padding:23px;box-shadow:-20px 0 60px rgba(0,0,0,.4)}.codex-head{display:flex;justify-content:space-between;align-items:center}.codex-head h2{font:700 26px Cinzel,serif;margin:0}.codex-drawer p{color:#b9c8d8;font-size:11px;line-height:1.6}.codex-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.codex-figure{margin:0;padding:9px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}.codex-art{height:185px;border-radius:6px;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;padding:12px;background:radial-gradient(ellipse at 50% 10%,rgba(112,187,173,.3),transparent 65%),linear-gradient(145deg,#1c3045,#101725)}.codex-art:before{content:"";position:absolute;inset:12px 50% 12px auto;width:2px;background:linear-gradient(transparent,#efc46b,transparent);opacity:.7}.codex-art span{font:800 9px Cinzel,serif;letter-spacing:1px;color:#ffe3a4;text-align:center}.codex-art b{z-index:1;font-size:9px;font-weight:800;color:#f1f5f6;border:1px solid rgba(255,222,160,.45);border-radius:999px;padding:4px 9px;background:rgba(8,17,29,.85);box-shadow:0 0 13px rgba(255,205,115,.11)}.codex-art small{font-size:8px;color:#bac8d8;text-align:center}.codex-art.codex-c{background:radial-gradient(ellipse at 50% 10%,rgba(118,143,223,.34),transparent 65%),linear-gradient(145deg,#202644,#101525)}.codex-art.codex-v{background:radial-gradient(ellipse at 50% 10%,rgba(165,130,215,.34),transparent 65%),linear-gradient(145deg,#292540,#101525)}.codex-figure figcaption{font-size:10px;color:#e4e9ef;margin-top:8px;font-weight:800}
+/* toast and footer */
+.toast{position:fixed;z-index:80;bottom:22px;left:50%;transform:translate(-50%,15px);padding:11px 16px;border-radius:99px;background:rgba(8,20,31,.96);border:1px solid rgba(126,236,208,.5);color:#d4fff2;font-size:11px;font-weight:800;opacity:0;transition:.22s;pointer-events:none;box-shadow:var(--shadow)}.toast.show{opacity:1;transform:translate(-50%,0)}.app-footer{max-width:1800px;margin:0 auto;padding:0 24px 20px;color:#8091a5;font-size:9px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.app-footer a{color:#92cfc9}.mobile-note{display:none}
+@media(max-width:900px){.level-node{width:54px;height:54px}.node-label{top:56px;font-size:8px;max-width:112px}.topbar{padding:10px 13px;gap:9px;height:auto;min-height:68px;flex-wrap:wrap}.brand{min-width:unset}.brand-title{font-size:16px}.brand-sub{font-size:8px}.realm-switch{order:3;width:100%;justify-content:center}.realm-switch button{flex:1;padding:8px 9px;font-size:10px}.top-spacer{flex:1}.stat-pill{padding:7px 9px;font-size:10px}.top-action{padding:8px 9px}.map-wrap{padding:0 9px 18px}.map-heading{align-items:start;flex-direction:column}.map-stage{height:78vh;min-height:680px;border-radius:15px}.level-node{width:56px;height:56px}.node-label{top:57px;font-size:8px;max-width:102px}.lesson-overlay{padding:9px}.lesson-grid{grid-template-columns:1fr;overflow:visible}.scene-card{height:170px;min-height:160px}.side-panel{order:-1}.lesson-details{padding-top:6px}.lesson-details h3{font-size:19px}.side-bottom{margin-top:10px}.lesson-header{padding-bottom:9px}.lesson-header p{font-size:10px}.lesson-top{height:45px}.lesson-counter{font-size:9px;padding:7px}.player-head{height:36px}.player-controls{padding:9px}.video-frame{min-height:190px}.lesson-overlay{overflow:auto}.side-panel{padding:10px}.hero{transform:scale(.85);transform-origin:bottom center}.control-buttons .btn{padding:9px 11px}.codex-grid{grid-template-columns:1fr}.codex-figure img{height:220px}}
+@media(max-width:520px){.stat-pill{display:none}.top-action{font-size:9px}.map-stage{height:760px;min-height:760px}.level-node{width:49px;height:49px}.node-orb{inset:4px;border-width:2px}.node-num{font-size:10px}.node-label{top:49px;max-width:78px;font-size:7px;padding:3px 4px}.region-plaque{padding:5px 6px}.region-plaque b{font-size:8px}.region-plaque span{font-size:7px}.map-footer{align-items:flex-start;flex-direction:column}.lesson-top .lesson-breadcrumb{font-size:8px}.lesson-header{align-items:start;flex-direction:column}.tier-tag{padding:5px 8px}.player-controls{align-items:flex-start}.control-buttons{width:100%}.control-buttons .btn{flex:1}.scene-card{height:145px}.mobile-note{display:block;color:#aec0d5;font-size:9px;padding:6px}.app-footer{padding:0 10px 14px}}
+
+/* Release fix: keep the map artwork in the visible stacking context. */
+.map-stage{isolation:isolate;position:relative;background:#0b1525}
+.map-art{z-index:0!important;display:block;object-fit:cover;object-position:center 52%;opacity:.96}
+.map-vignette{z-index:1!important;pointer-events:none}
+.region-plaque{z-index:3}
+#mapPath{z-index:2}
+.node-layer{z-index:4;pointer-events:none}
+.node-layer .level-node{pointer-events:auto}
+/* Character selection, save slots, and video archive. */
+.modal-backdrop{position:fixed;inset:0;z-index:100;background:rgba(2,6,15,.86);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.game-modal{width:min(1080px,100%);max-height:94vh;overflow:auto;border:1px solid rgba(255,220,160,.28);border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#1b3150,#0a1425 62%);box-shadow:0 30px 100px rgba(0,0,0,.7);padding:24px}
+.game-modal.narrow{width:min(760px,100%)}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+.modal-head h2{font:700 clamp(22px,3vw,30px) Cinzel,serif;margin:3px 0 0}
+.modal-head p{margin:6px 0 0;color:#b7c7d9;font-size:12px;line-height:1.55}
+.modal-close{border:1px solid var(--line);background:rgba(255,255,255,.07);color:#fff;border-radius:10px;padding:8px 11px;font-weight:800}
+.hero-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.hero-choice{min-width:0;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:rgba(255,255,255,.045);color:#fff;padding:10px;text-align:left;transition:.18s;position:relative;overflow:hidden}
+.hero-choice:hover{transform:translateY(-3px);background:rgba(255,255,255,.08)}
+.hero-choice.selected{border-color:#ffd477;box-shadow:0 0 0 2px rgba(255,212,119,.18),0 0 25px rgba(255,190,96,.12);background:rgba(255,211,132,.09)}
+.hero-choice-art{height:210px;width:100%;object-fit:contain;display:block;background:radial-gradient(ellipse at 50% 70%,rgba(117,206,208,.16),rgba(7,15,29,.06) 68%);border-radius:10px}
+.hero-choice:nth-child(2) .hero-choice-art{background:radial-gradient(ellipse at 50% 70%,rgba(239,123,73,.18),rgba(7,15,29,.06) 68%)}
+.hero-choice:nth-child(3) .hero-choice-art{background:radial-gradient(ellipse at 50% 70%,rgba(162,136,255,.18),rgba(7,15,29,.06) 68%)}
+.hero-choice b{display:block;font:700 16px Cinzel,serif;margin:9px 2px 2px}.hero-choice small{display:block;color:#aebed0;font-size:10px;line-height:1.45;margin:0 2px 4px}
+.choice-tick{position:absolute;right:12px;top:12px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#edc16b;color:#211608;font-weight:900;opacity:0}.hero-choice.selected .choice-tick{opacity:1}
+.choice-section{margin:20px 0 10px;color:#e7d5ad;font-size:10px;letter-spacing:2px;text-transform:uppercase;font-weight:900}
+.dragon-choice-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dragon-choice{border:1px solid rgba(255,255,255,.14);border-radius:13px;background:rgba(255,255,255,.04);color:#fff;padding:12px 10px;text-align:center}
+.dragon-choice.selected{border-color:#73e7d2;background:rgba(87,222,198,.1);box-shadow:0 0 0 2px rgba(87,222,198,.12)}
+.dragon-emoji{font-size:30px;display:block;margin-bottom:5px}.dragon-choice b{font:700 13px Cinzel,serif}.dragon-choice small{display:block;color:#aebed0;font-size:9px;margin-top:3px}
+.profile-row{display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap}.profile-row label{font-size:10px;color:#b9c8d8;font-weight:800;letter-spacing:.5px}.profile-row input,.slot-name{border:1px solid var(--line);background:rgba(0,0,0,.26);color:#fff;border-radius:9px;padding:10px 12px;font:inherit;font-size:12px;min-width:220px;outline:none}.profile-row input:focus,.slot-name:focus{border-color:#f1c46f}
+.modal-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}.btn.primary{background:linear-gradient(135deg,#f5d07c,#d89543);color:#251709;border-color:rgba(255,224,155,.8)}
+.save-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.save-slot{border:1px solid rgba(255,255,255,.14);border-radius:14px;background:rgba(255,255,255,.045);padding:14px;min-width:0}
+.save-slot h3{font:700 15px Cinzel,serif;margin:0 0 8px;color:#ffe0a3}
+.save-slot .slot-meta{font-size:10px;color:#9fb2c8;line-height:1.6;min-height:42px;margin:7px 0 12px}
+.slot-buttons{display:flex;gap:6px;flex-wrap:wrap}.slot-buttons button{flex:1;min-width:82px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.08);color:white;padding:8px 9px;font-size:10px;font-weight:800}.slot-buttons button.save-here{background:#dca84f;color:#20170b;border-color:#f6d58c}
+.save-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.save-tools button{border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.07);color:#fff;padding:10px 12px;font-size:10px;font-weight:800}
+.save-status{font-size:10px;color:#a9c8c3;margin-top:10px;min-height:16px}
+.archive-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(250px,.6fr);gap:16px;align-items:start}
+.archive-video{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#02050a;display:block}
+.archive-side{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:13px;padding:14px}
+.archive-side h3{font:700 17px Cinzel,serif;margin:0 0 7px}
+.archive-side p{font-size:11px;line-height:1.6;color:#b8c7d8}
+.archive-clip{display:block;width:100%;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.06);color:#fff;padding:10px;text-align:left;font-size:10px;font-weight:800;margin-top:8px}
+.archive-clip:hover{border-color:#f2c66f;background:rgba(255,255,255,.1)}
+.archive-source{display:inline-block;margin-top:12px;font-size:10px;color:#a4eee2}
+.hero-hood{background:var(--hero-hood,linear-gradient(145deg,#2c6171,#102735))!important}
+.hero-body{background:var(--hero-body,linear-gradient(90deg,#254b5d,#102235))!important}
+.hero-cape{background:var(--hero-cape,linear-gradient(90deg,#1e4658,#0b1c2b))!important}
+.scene-caption{z-index:4}
+@media(max-width:820px){.hero-choice-grid{gap:8px}.hero-choice-art{height:150px}.save-slots{grid-template-columns:1fr}.archive-layout{grid-template-columns:1fr}.game-modal{padding:17px}.realm-note{white-space:normal}}
+@media(max-width:520px){.hero-choice-grid{grid-template-columns:1fr}.hero-choice{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px}.hero-choice-art{height:114px;grid-row:span 2}.hero-choice b{margin:0}.hero-choice small{margin:0}.dragon-choice-row{grid-template-columns:1fr}.profile-row input{min-width:0;flex:1;width:100%}.modal-backdrop{padding:8px}.game-modal{max-height:98vh}.archive-layout{gap:10px}}
+
+.hero-choice-art{display:grid;place-items:center;overflow:hidden}.hero-choice-art svg{width:100%;height:100%;max-height:210px;display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">🐉</div><div><div class="brand-title">AETHERIA</div><div class="brand-sub">THE TURNING FLAME</div></div></div>
+    <div class="realm-switch" role="group" aria-label="Choose a skill realm">
+      <button id="realmHorizontal" class="active" type="button">⚔ Horizontal Tree</button>
+      <button id="realmChi" type="button">✧ Chi Roll Tree</button>
+      <button id="realmVertical" type="button">〰 Vertical &amp; Other</button>
+    </div>
+    <div class="top-spacer"></div>
+    <div class="stat-pill"><span>✨</span><strong id="xpText">0 XP</strong></div>
+    <div class="stat-pill"><span>🗺️</span><strong id="progressText">0%</strong><span>Mastery</span></div>
+    <button class="top-action" id="characterButton" type="button">🧙 Characters</button>
+    <button class="top-action" id="saveButton" type="button">💾 Save Game</button>
+    <button class="top-action" id="archiveButton" type="button">▶ Video Archive</button>
+    <button class="top-action" id="codexButton" type="button">📜 Codex</button>
+  </header>
+
+  <main class="map-wrap" id="mapView">
+    <div class="map-heading">
+      <div><div class="eyebrow">Your journey begins</div><h1 id="realmTitle">The Horizontal Realm</h1><p id="realmSubtitle">Learn the foundations. Explore the planes. Create your own flow.</p></div>
+      <div class="realm-note"><span id="companionNote">🐲 Ember is following you</span><span>·</span><span id="unlockedText">Choose a glowing node</span></div>
+    </div>
+    <section class="map-stage" aria-label="Aetheria game world map">
+      <svg class="map-art" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Aetheria, a magical world of floating islands">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101a3e"/><stop offset=".52" stop-color="#273a68"/><stop offset="1" stop-color="#101d35"/></linearGradient>
+ <linearGradient id="island" x2=".1" y2="1"><stop stop-color="#547d76"/><stop offset=".38" stop-color="#284e55"/><stop offset="1" stop-color="#101d31"/></linearGradient>
+ <linearGradient id="goldRoad"><stop stop-color="#fff1a8"/><stop offset=".5" stop-color="#f8b94c"/><stop offset="1" stop-color="#b86a2a"/></linearGradient>
+ <linearGradient id="ice" x2="0" y2="1"><stop stop-color="#a7e8f7"/><stop offset="1" stop-color="#3c76a6"/></linearGradient>
+ <linearGradient id="fire" x2="0" y2="1"><stop stop-color="#ffd08a"/><stop offset="1" stop-color="#9f3e38"/></linearGradient>
+ <radialGradient id="aurora"><stop stop-color="#67d5cf" stop-opacity=".45"/><stop offset="1" stop-color="#67d5cf" stop-opacity="0"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="25"/></filter>
+</defs>
+<rect width="1600" height="1000" fill="url(#sky)"/>
+<ellipse cx="400" cy="180" rx="500" ry="300" fill="url(#aurora)"/>
+<ellipse cx="1240" cy="300" rx="480" ry="300" fill="#8756bb" opacity=".22" filter="url(#soft)"/>
+<path d="M-50 260 Q260 30 520 250 T1110 180 T1690 220" fill="none" stroke="#64d9d0" stroke-opacity=".22" stroke-width="44" filter="url(#soft)"/>
+<path d="M-30 340 Q270 90 540 310 T1100 250 T1650 300" fill="none" stroke="#a994ff" stroke-opacity=".22" stroke-width="30"/>
+<g fill="#f7dfaa" opacity=".78"><circle cx="90" cy="120" r="2"/><circle cx="170" cy="230" r="2"/><circle cx="320" cy="90" r="2"/><circle cx="510" cy="175" r="2"/><circle cx="680" cy="72" r="2"/><circle cx="820" cy="212" r="2"/><circle cx="990" cy="95" r="2"/><circle cx="1180" cy="164" r="2"/><circle cx="1370" cy="76" r="2"/><circle cx="1510" cy="225" r="2"/><circle cx="1450" cy="412" r="2"/><circle cx="100" cy="440" r="2"/></g>
+<g opacity=".7" fill="#263d57"><path d="M-80 690 Q110 520 330 670 L420 780 L300 940 L-50 900Z"/><path d="M1200 700 Q1400 520 1660 690 L1690 970 L1280 900Z"/></g>
+<g opacity=".62"><path d="M120 430 L190 370 L280 384 L340 350 L430 390 L470 450 L430 480 L170 478Z" fill="#41666a"/><path d="M170 477 L430 480 L370 600 L250 650 L210 570Z" fill="#172e40"/><path d="M1000 370 L1100 300 L1200 325 L1280 275 L1405 335 L1460 405 L1370 440 L1080 435Z" fill="#4b527b"/><path d="M1080 435 L1370 440 L1300 560 L1190 620 L1120 540Z" fill="#182c45"/></g>
+<g><path d="M-60 520 Q120 400 330 445 Q470 360 690 440 Q850 470 930 575 Q900 660 730 685 Q520 745 250 700 Q50 680 -60 610Z" fill="url(#island)" stroke="#8ed9c7" stroke-opacity=".48" stroke-width="5"/><path d="M-40 595 Q130 545 290 588 Q490 640 690 600 Q830 568 910 600 L830 760 Q570 850 300 790 L50 745Z" fill="#172e3d"/><path d="M30 515 Q180 450 340 495 Q500 435 675 488 Q790 530 850 585 Q650 560 480 595 Q250 620 30 570Z" fill="#5d8f79" opacity=".55"/><path d="M120 487 Q230 445 320 487 L370 520 L260 530Z M540 476 Q630 430 720 480 L770 520 L640 520Z" fill="#9cb88d" opacity=".4"/><g fill="#102d35"><path d="M140 500 l18 -75 18 75Z"/><path d="M170 505 l25 -102 25 102Z"/><path d="M765 530 l16 -76 16 76Z"/><path d="M800 535 l22 -88 22 88Z"/></g><path d="M60 552 Q220 490 350 555 T650 565 T860 595" fill="none" stroke="#f4d17a" stroke-width="9" opacity=".7"/><path d="M60 552 Q220 490 350 555 T650 565 T860 595" fill="none" stroke="url(#goldRoad)" stroke-width="4" filter="url(#glow)"/></g>
+<g><path d="M520 260 L620 205 L710 218 L780 170 L900 230 L960 310 L905 365 L600 360Z" fill="url(#ice)" stroke="#c4f4ff" stroke-opacity=".65" stroke-width="4"/><path d="M600 360 L905 365 L835 480 L700 540 L635 450Z" fill="#244b71"/><path d="M620 255 L680 145 L735 260 L790 160 L855 280 L900 320 L610 315Z" fill="#d8f9ff" opacity=".6"/><path d="M610 316 Q730 265 900 324" stroke="#fff" stroke-width="6" fill="none" opacity=".8"/><path d="M630 300 Q750 260 900 330" stroke="#f8df9d" stroke-width="3" fill="none" filter="url(#glow)"/></g>
+<g><path d="M980 570 Q1080 455 1230 485 L1320 430 L1460 500 L1570 620 L1510 700 L1190 720 L1030 660Z" fill="url(#fire)" stroke="#ffc17b" stroke-width="4" stroke-opacity=".5"/><path d="M1030 660 L1510 700 L1420 845 L1170 900 L1080 790Z" fill="#38293a"/><path d="M1090 550 L1160 400 L1210 565 L1300 370 L1360 580 L1435 465 L1480 620Z" fill="#552f3e"/><path d="M1120 610 Q1250 520 1380 625 T1530 630" stroke="#ffd28a" stroke-width="13" fill="none" opacity=".6" filter="url(#glow)"/><path d="M1120 610 Q1250 520 1380 625 T1530 630" stroke="#f7a446" stroke-width="5" fill="none"/></g>
+<g><path d="M1020 120 Q1130 35 1260 90 L1360 35 L1500 100 L1580 210 L1515 270 L1180 255 L1060 205Z" fill="#66558a" stroke="#d8c8ff" stroke-opacity=".5" stroke-width="4"/><path d="M1060 205 L1515 270 L1440 380 L1260 415 L1130 330Z" fill="#2a244d"/><path d="M1140 165 Q1260 80 1410 170" stroke="#d9c8ff" stroke-width="6" fill="none" opacity=".65"/><path d="M1190 145 L1265 45 L1310 155 L1390 65 L1430 180Z" fill="#c4b4ff" opacity=".35"/></g>
+<g fill="none" stroke-linecap="round"><path d="M420 510 Q500 420 610 320 Q705 250 805 290" stroke="#1a1c2f" stroke-width="18" opacity=".8"/><path d="M420 510 Q500 420 610 320 Q705 250 805 290" stroke="url(#goldRoad)" stroke-width="5" filter="url(#glow)"/><path d="M870 590 Q1000 530 1100 605 Q1210 700 1340 600" stroke="#171d2a" stroke-width="18" opacity=".8"/><path d="M870 590 Q1000 530 1100 605 Q1210 700 1340 600" stroke="url(#goldRoad)" stroke-width="5" filter="url(#glow)"/><path d="M840 290 Q1030 210 1175 190" stroke="#c4b5ff" stroke-width="3" stroke-dasharray="5 14" opacity=".8"/></g>
+<g filter="url(#glow)"><circle cx="350" cy="555" r="8" fill="#ffe4a1"/><circle cx="650" cy="565" r="7" fill="#ffe4a1"/><circle cx="840" cy="290" r="8" fill="#d8f8ff"/><circle cx="1300" cy="625" r="8" fill="#ffd28a"/><circle cx="1380" cy="170" r="8" fill="#e4d3ff"/></g>
+</svg>
+      <div class="map-vignette"></div>
+      <div class="region-plaque" style="left:12%"><b>Verdant Grove</b><span>Novice • Learn</span></div>
+      <div class="region-plaque" style="left:34%"><b>Frostfall Peaks</b><span>Competent • Explore</span></div>
+      <div class="region-plaque" style="left:58%"><b>Emberforge</b><span>Proficient • Refine</span></div>
+      <div class="region-plaque" style="left:80%"><b>Stormveil</b><span>Expert • Combine</span></div>
+      <div class="region-plaque" style="left:94%"><b>Starfall</b><span>Master • Create</span></div>
+      <svg id="mapPath" viewBox="0 0 1000 660" preserveAspectRatio="none" aria-hidden="true"><path id="pathBase" class="path-base"></path><path id="pathGlow" class="path-glow"></path></svg>
+      <div class="node-layer" id="nodeLayer"></div>
+    </section>
+    <div class="map-footer">
+      <div class="legend"><span><i class="gold"></i> Current path</span><span><i></i> Mastered</span><span><i class="grey"></i> Sealed</span><span>🔴 Boss trial</span></div>
+      <div class="map-tip">✦ Each glowing node follows a branch from your skill trees. Complete its moves to open connected branches.</div>
+    </div>
+    <div class="mobile-note">Drag-scroll this map on smaller screens. Tap a glowing level to enter.</div>
+  </main>
+  <footer class="app-footer"><span>Curriculum structure based on the official MasterFlowArts skill trees and supplied revised diagrams.</span><span><a href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees" target="_blank" rel="noopener">MasterFlowArts.com · Learn. Explore. Create.</a></span></footer>
+</div>
+
+
+<div class="modal-backdrop hidden" id="characterBackdrop" role="dialog" aria-modal="true" aria-labelledby="characterTitle">
+  <div class="game-modal">
+    <div class="modal-head"><div><div class="eyebrow">Choose your champion</div><h2 id="characterTitle">Who will carry the Turning Flame?</h2><p>Choose your adventurer and dragon companion. Your choices travel with your saved game and can be changed later.</p></div><button class="modal-close" type="button" data-close-character>✕</button></div>
+    <div class="hero-choice-grid" id="heroOptions"></div>
+    <div class="choice-section">Choose your dragon companion</div>
+    <div class="dragon-choice-row" id="dragonOptions"></div>
+    <div class="profile-row"><label for="playerNameInput">ADVENTURER NAME</label><input id="playerNameInput" maxlength="24" placeholder="Name your adventurer" value="The Wanderer"></div>
+    <div class="modal-actions"><span style="font-size:10px;color:#9fb3c7">Your selected hero appears in training scenes.</span><button class="btn primary" id="beginAdventureButton" type="button">Begin adventure ✦</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="saveBackdrop" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+  <div class="game-modal narrow">
+    <div class="modal-head"><div><div class="eyebrow">Keep your progress</div><h2 id="saveTitle">Save Game</h2><p>Progress auto-saves in this browser. Use a save slot for named checkpoints, or export a file to move your adventure to another device.</p></div><button class="modal-close" type="button" data-close-save>✕</button></div>
+    <div class="save-slots" id="saveSlots"></div>
+    <div class="save-tools"><button id="exportSaveButton" type="button">⬇ Export save file</button><button id="importSaveButton" type="button">⬆ Import save file</button><input id="importSaveInput" type="file" accept="application/json,.json" hidden></div>
+    <div class="save-status" id="saveStatus" role="status">Autosave is on for this browser.</div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="archiveBackdrop" role="dialog" aria-modal="true" aria-labelledby="archiveTitle">
+  <div class="game-modal">
+    <div class="modal-head"><div><div class="eyebrow">MasterFlowArts · video library</div><h2 id="archiveTitle">MasterFlowArts Video Library</h2><p>The in-game nodes are mapped to their matching demonstrations. The player on the left is the older Dragonstaff Tricktionary; use the official channel link to browse the current skill-tree playlists. The supplied skill trees—not playlist order—define your progression.</p></div><button class="modal-close" type="button" data-close-archive>✕</button></div>
+    <div class="archive-layout">
+      <iframe class="archive-video" id="archiveFrame" title="MasterFlowArts Dragonstaff Tricktionary playlist" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+      <aside class="archive-side"><h3>More from MasterFlowArts</h3><p>Current map coverage: 154 unique video IDs identified against the 163-video playlist count reported by the project owner. Nine remain to reconcile; four are known 17.0 weave direction clips and five still need their exact playlist titles/IDs.</p>
+        <button class="archive-clip" type="button" data-archive-video="roERGpoNPIg">▶ Skill-tree introduction / overview</button>
+        <button class="archive-clip" type="button" data-archive-video="RitalTPECJ0">▶ Dragonstaff Playground</button>
+        <a class="archive-source" href="https://www.youtube.com/@MasterFlowArtsDemoVids/playlists" target="_blank" rel="noopener">Open the official Demo Vids playlists ↗</a><a class="archive-source" href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees" target="_blank" rel="noopener">Open MasterFlowArts source trees ↗</a><a class="archive-source" href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/chi-skill-tree-pages/horizontal-chi-rolls/17-0-horizontal-chi-weaves" target="_blank" rel="noopener">Open 17.0 Horizontal Chi Weaves ↗</a><a class="archive-source" href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/chi-rolls-skill-tree" target="_blank" rel="noopener">Open Chi Rolls tree + intro reference ↗</a>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<section id="lessonOverlay" class="lesson-overlay hidden" aria-modal="true" role="dialog" aria-label="Dragonstaff training lesson">
+  <div class="lesson-top"><button class="back-btn" id="backToMap" type="button">← WORLD MAP</button><div class="lesson-breadcrumb" id="lessonBreadcrumb">Aetheria / Training Ground</div><div class="lesson-top-spacer"></div><div class="lesson-counter" id="lessonCounter">MOVE 1 / 1</div></div>
+  <div class="lesson-header"><div><div class="eyebrow" id="lessonStage">Training node</div><h2 id="lessonNodeTitle">First Flight</h2><p id="lessonNodeDesc">Begin your journey.</p></div><div class="tier-tag" id="lessonTier">Novice · Learn</div></div>
+  <div class="lesson-grid">
+    <div class="player-column">
+      <div class="player-card">
+        <div class="player-head"><strong>✦ The Dragonstaff Archive</strong><span class="loop-badge"><b>∞</b> LOOP ENABLED</span></div>
+        <div class="video-frame" id="videoFrame"><div class="video-empty"><div class="empty-inner"><div class="empty-icon">🐉</div><h3>Preparing your lesson…</h3><p>The video archive will appear here.</p></div></div></div>
+        <div class="player-controls"><div class="clip-info"><small id="clipSubline">MOVE 1</small><strong id="clipTitle">Move name</strong></div><div class="control-buttons"><button class="btn" id="replayButton" type="button">↻ Replay video</button><button class="btn primary" id="finishedButton" type="button">Finished →</button></div></div>
+      </div>
+      <div class="clip-strip" id="clipStrip" aria-label="Sub-moves in this node"></div>
+    </div>
+    <aside class="side-panel">
+      <div class="scene-card" id="characterScene">
+        <div class="scene-stars"></div><div class="scene-moon"></div><div class="shadow-boss"></div>
+        <div class="hero"><div class="hero-hood"></div><div class="hero-head"></div><div class="hero-body"></div><div class="hero-cape"></div><div class="hero-arm left"></div><div class="hero-arm right"></div><div class="hero-leg left"></div><div class="hero-leg right"></div><div class="staff"></div></div>
+        <div class="dragon-buddy" id="dragonBuddy">🐉</div><div class="scene-caption" id="sceneCaption">Ember • Flow stance</div>
+      </div>
+      <div class="lesson-details">
+        <div class="section-mini" id="skillSection">CURRENT TECHNIQUE</div>
+        <h3 id="skillTitle">Superman</h3>
+        <p id="skillDescription">A foundational dragonstaff technique from the MasterFlowArts curriculum.</p>
+        <div class="meta-row"><span class="meta-badge" id="skillCode">50.0</span><span class="meta-badge" id="skillTier">Novice</span><span class="meta-badge" id="skillClipCount">1 lesson clip</span></div>
+        <div class="prereq-text" id="prereqText"></div>
+        <div class="source-row"><a id="sourceLink" href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees" target="_blank" rel="noopener">↗ Official MasterFlowArts lesson</a></div>
+      </div>
+      <div class="side-bottom"><div class="rowline"><span>NODE MASTERY</span><strong id="nodeProgressText">0 / 1 complete</strong></div><div class="progress-track"><div class="progress-fill" id="nodeProgressFill"></div></div><div class="rowline"><span>Every move counts</span><span>+25 XP / move</span></div></div>
+    </aside>
+  </div>
+</section>
+
+<div id="cinematic" class="cinematic hidden" role="dialog" aria-modal="true">
+  <div class="cinematic-card"><div class="cinematic-eyebrow" id="cineEyebrow">BOSS ENCOUNTER</div><div class="boss-portrait" id="bossPortrait">🐉</div><h2 class="cinematic-title" id="cineTitle">The Thorn Guardian</h2><p class="cinematic-copy" id="cineCopy">The sanctuary guardian blocks the path. Master the moves within this node to restore the flame.</p><button class="btn primary" id="cineStart" type="button">Face the challenge →</button><button class="btn skip" id="cineSkip" type="button">Skip entrance</button></div>
+</div>
+
+<div id="victory" class="cinematic hidden" role="dialog" aria-modal="true"><div class="cinematic-card"><div class="win-flare">✦</div><div class="cinematic-eyebrow">NODE RESTORED</div><h2 class="cinematic-title" id="victoryTitle">The path awakens</h2><p class="cinematic-copy" id="victoryCopy">Ember's flame has returned to this sanctuary.</p><button class="btn primary" id="continueButton" type="button">Continue to next node →</button><button class="btn skip" id="returnMapButton" type="button">Stay on the map</button></div></div>
+
+<div id="codexBackdrop" class="drawer-backdrop hidden"><aside class="codex-drawer"><div class="codex-head"><h2>📜 The Ancient Codex</h2><button class="top-action" id="closeCodex" type="button">✕ Close</button></div><p>These are the original skill-tree references supplied for this adventure. The game path follows these supplied move families, difficulty tiers, and prerequisite relationships. Distinct video techniques that extend a tree are added as child nodes at the relevant parent branch; the Codex keeps the source diagrams close at hand.</p><div class="codex-grid">
+  <figure class="codex-figure"><div class="codex-art codex-h"><span>HORIZONTAL FOUNDATIONS</span><i></i><b>Static Rolls</b><b>Hand Pivots</b><b>Arm Pivots</b><b>Combining Pivots</b><small>Novice → Competent → Proficient → Expert</small></div><figcaption>Horizontal Skill Tree · Foundations · <a href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/horizontal-skill-tree" target="_blank" rel="noopener">official tree ↗</a></figcaption></figure>
+  <figure class="codex-figure"><div class="codex-art codex-h"><span>ADVANCED HORIZONTAL</span><i></i><b>Continuous Rolling</b><b>Plane Changing</b><b>Stepping</b><b>Classic Matrix</b><small>Follow the diagram's connector prerequisites</small></div><figcaption>Advanced Horizontal · <a href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/horizontal-skill-tree" target="_blank" rel="noopener">official tree ↗</a></figcaption></figure>
+  <figure class="codex-figure"><div class="codex-art codex-c"><span>CHI ROLL FOUNDATIONS</span><i></i><b>One Sided</b><b>Same Time</b><b>Split Time</b><b>Vertical / Horizontal</b><small>Static → Turning → Advanced Chi Rolls</small></div><figcaption>Chi Roll Skill Tree · <a href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/chi-rolls-skill-tree" target="_blank" rel="noopener">official tree ↗</a></figcaption></figure>
+  <figure class="codex-figure"><div class="codex-art codex-v"><span>VERTICAL & OTHER</span><i></i><b>Vertical Foundations</b><b>Dragon Wings · Halos</b><b>Pendulums · Stalls</b><b>Partner Dragonstaff</b><small>Advanced vertical and other branches</small></div><figcaption>Advanced Vertical & Other · supplied source diagram</figcaption></figure>
+</div><p style="margin-top:18px">Official curriculum: <a href="https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees" target="_blank" rel="noopener">MasterFlowArts Dragonstaff Skill Trees ↗</a></p></aside></div>
+<div class="toast" id="toast">Progress saved</div>
+
+<script>
+const ROOT='https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees';
+const H_TREE=ROOT+'/horizontal-skill-tree';
+const C_TREE=ROOT+'/chi-rolls-skill-tree';
+const H='/dragonstaff/dragonstaff-skill-trees/horz-skill-tree-pages/';
+const C='/dragonstaff/dragonstaff-skill-trees/chi-skill-tree-pages/';
+const pages={
+  h50:{code:'50.0',name:'Static and 2-Armed Rolls',tier:'Novice',url:'https://www.masterflowarts.com'+H+'beginner/50-0-static-and-2-armed-rolls',desc:'The first horizontal-plane foundations. The original lesson starts with Superman, Hand Pass, and Horizontal Throw, then adds turns and bridges.',prereq:'Prerequisite: a Dragonstaff.',videos:[['Superman — demonstration','Ua7ZAbxBZx0'],['Hand Pass — demonstration','AhawTD-Om2A'],['Horizontal Throw — demonstration','R-oBqriSDK4'],['Superman — tutorial','mBx2s1e3hRA'],['Hand Pass — tutorial','ZwyoXOokJsM'],['Superman Turns','fvfk7uj4OLg'],['Reverse Superman Turns','5msF0sUftzc'],['Bridges','IOXUBwLjlI0']]},
+  c1:{code:'1.0',name:'One Sided Chi Rolls',tier:'Novice',url:'https://www.masterflowarts.com'+C+'static-chi-rolls/1-0-one-sided-chi-rolls',desc:'Learn the one-sided Chi Roll across the official palms-down, palms-up, and darkside branches. The original lesson includes left/right rolling-away and rolling-towards demonstrations plus tutorials.',prereq:'Prerequisites: none.',videos:[['Palms down — rolling away, left','whiFnaMiVus'],['Palms down — rolling towards, left','hoXoFCbgSQQ'],['Palms down — rolling away, right','IEbnkH-0j1I'],['Palms down — rolling towards, right','aPgal-IxAwU'],['Tutorial — 1-Armed Chi Roll, rolling towards','5auGqb_OHkE'],['Tutorial — 1-Armed Chi Roll, rolling away','FJv2mtBspuo'],['Palms up — rolling away, left','x3WpTR142fI'],['Palms up — rolling towards, left','i1dXdk1ZY8M'],['Palms up — rolling away, right','44AUzkxScI8'],['Palms up — rolling towards, right','NPG8Sm0RFHs'],['Tutorial — 1-sided Chi Roll, palms up rolling away','HcHKsARYrt4'],['Tutorial — 1-sided Chi Roll, palms up rolling towards','xfgfSm6bj7U'],['Darkside — rolling away, left','AMMjJ22UaHw'],['Darkside — rolling towards, left','rXshx6mTn0E'],['Darkside — rolling away, right','Q3Z6vmF11Nc'],['Darkside — rolling towards, right','zPeltYNd2ng']]},
+  c2:{code:'2.0',name:'Same Time Chi Rolls',tier:'Novice',url:'https://www.masterflowarts.com'+C+'static-chi-rolls/2-0-same-time-chi-rolls',desc:'Coordinate both sides so the Chi Rolls happen together. The official lesson teaches rolling away and towards, then separates palms-down and palms-up demonstrations and tutorials.',prereq:'Prerequisite: 1.0 One Sided Chi Rolls.',videos:[['Palms down — rolling away','jFpl_Pl9gCc'],['Palms down — rolling towards','2mp-a5Ps4RY'],['Tutorial — same time Chi Roll, palms down','gwcuXzQiPYA'],['Palms up — rolling away','DNL3e0_F78A'],['Palms up — rolling towards','1XzXM-o4htg'],['Tutorial — same time Chi Roll, palms up','Msl2R1VnewQ']]},
+  c3:{code:'3.0',name:'Split-Time Chi Rolls',tier:'Novice',url:'https://www.masterflowarts.com'+C+'static-chi-rolls/3-0-split-time-chi-rolls',desc:'Build split-time timing with palms-down and palms-up demonstrations, full-arm tutorials, and a variation lesson. This timing foundation feeds later horizontal and vertical paths.',prereq:'Prerequisite: 2.0 Same Time Chi Rolls.',videos:[['Palms down — rolling away','KqqITBBXi5M'],['Palms down — rolling towards','1GEospCkAcE'],['Tutorial — split-time Chi Roll, palms down','V2ZSn2AsC2M'],['Palms up — rolling away','8xDy7x_pTK8'],['Palms up — rolling towards','DkjG9_uz0WU'],['Tutorial — split-time Chi Roll, palms up / full arm','-fnqKusW2SY'],['Split-time variations','rRsz7N8IfOY']]},
+  h51:{code:'51.0',name:'Combining Static Rolls',tier:'Novice',url:'https://www.masterflowarts.com'+H+'beginner/51-0-combining-static-rolls',desc:'Combine static and two-armed rolling patterns, then begin adding the body to the sequence.',prereq:'Prerequisites: 2.0 Same Time Chi Rolls and 50.0 Static and 2-Armed Rolls.',videos:[['2-Armed Minimal Steve','X0rgnVjtGLo'],['2-Armed Chest Roll','q_FqCooFmZw'],['Combining 2-Armed and Static Rolling Techniques','7rq9pXIOYBk']]},
+  h52:{code:'52.0',name:'One Point of Contact',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/52-0-one-point-of-contact',desc:'Explore balance and body positions while keeping the staff moving with one point of contact.',prereq:'Prerequisite: 51.0 Combining Static Rolls.',videos:[['Balance Exercises','MApXD_vylSM'],['Duckout / Minimal Steve','RuRBB7Xbv5U'],['Chest Roll / Minimal Chest Steve','WDVOmJ47mO4']]},
+  h53:{code:'53.0',name:'Hand Pivots and Spins',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/53-0-hand-pivots-and-spins',desc:'Start the hand-pivot family and learn to use the hands as a centre of rotation.',prereq:'Official page prerequisite: a Dragonstaff; easier techniques are recommended first.',videos:[['Hand Pivots','V3Vaxl1MGvo'],['The Combover','NRkhj_FwQIg'],['Hand Spins','jJAGLqXedXw']]},
+  h56:{code:'56.0',name:'Arm Pivots',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/56-0-arm-pivots',desc:'Build elbow and shoulder pivot control, including an elbow-pivot shoulder entry.',prereq:'Official page prerequisite: a Dragonstaff; easier techniques are recommended first.',videos:[['Elbow Pivots','lVQhQoV1r7o'],['Elbow Pivots — shoulder entry','QrqWpkGpmFo'],['Shoulder Pivots','IiG8vj_4Aao']]},
+  h66:{code:'66.0',name:'Continuous Rolling',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/66-0-continuous-rolling',desc:'Link Chi Rolls and one-point-of-contact pathways into sustained continuous rolling.',prereq:'Prerequisites: 3.0 Split-Time Chi Rolls and 52.0 One Point of Contact.',videos:[['Chi Rolls and One Point of Contact','LLJ_OjxH1yE'],['One Point of Contact','e6JhPnHan1c']]},
+  h57:{code:'57.0',name:'Combining Arm Pivots',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/57-0-combining-arm-pivots',desc:'Combine hand and arm pivots. The second lesson adds superspin and antiturn concepts.',prereq:'Prerequisites: 53.0 Hand Pivots and Spins, 56.0 Arm Pivots, and 66.0 Continuous Rolling.',videos:[['Combining Hand and Arm Pivots','P4zNSkmNsYk'],['Superspin and Antiturn with Hand and Arm Pivots','0ZOPe513WZs']]},
+  h62:{code:'62.0',name:'Rewinds',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/62-0-rewinds',desc:'Explore body, arm, and one-arm traps and rewinds, then two-handed Chi Roll rewinds.',prereq:'Prerequisite: 66.0 Continuous Rolling.',videos:[['Body and Arm Traps / Rewinds','iouWW70lCPI'],['One-Armed Traps / Rewinds','2eJo1pdkPsg'],['Two-Handed Rewinds — rolling away','PRlFpbqrFUc'],['Two-Handed Rewinds — rolling towards','5C0pLw6cjWE']]},
+  h68:{code:'68.0',name:'Caged Techniques',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/68-0-caged-techniques',desc:'Take the rewind pathways into caged techniques.',prereq:'Prerequisite: 62.0 Rewinds.',videos:[['Caged Techniques','p9q7Uw3rVMw']]},
+  h69:{code:'69.0',name:'Propellors',tier:'Competent',url:'https://www.masterflowarts.com'+H+'intermediate/69-0-propellors',desc:'Explore propellor pathways through wrists, forearms, upper arms, and prayer positions.',prereq:'Prerequisite: 66.0 Continuous Rolling.',videos:[['Wrists and Forearms','FCRqvPpgsEA'],['Upper Arms','Pu_KZGoj9DI'],['Prayers','FCRqvPpgsEA']]},
+  h54:{code:'54.0',name:'Handspin Variations',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/54-0-handspin-variations',desc:'Explore isolation, antispin, and palm-spin pirouette variations.',prereq:'Prerequisite: 53.0 Hand Pivots and Spins.',videos:[['HandSpins — Isolation and AntiSpin','_MSf29a74YM'],['PalmSpin Pirouettes — Outwards','vmE0rY70Bqs'],['Palm Spin Pirouettes — Inwards','sFGj_UAbOnQ']]},
+  h55:{code:'55.0',name:'Pirouettes',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/55-0-pirouettes',desc:'A linked advanced topic in the Horizontal tree. The current official page has no embedded lesson video.',prereq:'Linked from the Handspin Variations and Combining Arm Pivots branches.',videos:[]},
+  h58:{code:'58.0',name:'Body Pivots',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/58-0-body-pivots',desc:'Bring the body into the pivot family with back and chest pivots.',prereq:'Prerequisite: 57.0 Combining Arm Pivots.',videos:[['Back Pivots','y7UYw0iZFmU'],['Chest Pivots','0ivS6Bgdv8k']]},
+  h59:{code:'59.0',name:'Continuous Body Spins',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/59-0-continuous-body-spins',desc:'Extend body pivots into continuous back and chest spins.',prereq:'Prerequisite: 58.0 Body Pivots.',videos:[['Back Spins','e1FbdVk1IzI']]},
+  h60:{code:'60.0',name:'Continuous Rolling Tech',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/60-0-continuous-rolling-tech',desc:'Develop takeouts, place-ons, and combinations of pivots, rewinds, and previous techniques.',prereq:'Prerequisites: 57.0 Combining Arm Pivots and 62.0 Rewinds.',videos:[['TakeOuts','w8dOKMDDX70'],['Place-Ons','wzu57adxfGM'],['Combining pivots, rewinds, place-ons and putbacks','kdjrmx9GEsg']]},
+  h61:{code:'61.0',name:'Single Contact Static Rolls',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/61-0-single-contact-static-rolls',desc:'Study static rolls with a single point of contact.',prereq:'Prerequisite: 60.0 Continuous Rolling Tech.',videos:[['Static Rolls — Single Point of Contact','vPZEpAIoe7c']]},
+  h64:{code:'64.0',name:'Stepping',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/64-0-stepping',desc:'Introduce stepping, then explore forearm, upper-arm, and throatside stepping patterns.',prereq:'Prerequisite: 60.0 Continuous Rolling Tech.',videos:[['Introduction to Stepping','qV1YeQHosmo'],['Forearms','mhjVaKGtuXk'],['Upper Arms','WRtfsAzCHNw'],['Throatside','DwErIr3sZTA']]},
+  h63:{code:'63.0',name:'Plane Changing',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/63-0-plane-changing',desc:'Change planes while keeping the rolling sequence connected through traps and rewinds.',prereq:'Prerequisite: 62.0 Rewinds.',videos:[['Plane Changing with Traps / Rewinds','FhFhYon7omY']]},
+  h70:{code:'70.0',name:'Your First Matrixes',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/70-0-your-first-matrixes',desc:'Start the matrix family with frontside and backside matrix patterns.',prereq:'Prerequisite: 69.0 Propellors.',videos:[['Frontside Matrix','PHLwPARhxU8'],['Backside Matrix','gTouoS5CUEc']]},
+  h71:{code:'71.0',name:'The Classic Matrix',tier:'Proficient',url:'https://www.masterflowarts.com'+H+'advanced/71-0-the-classic-matrix',desc:'Combine stepping and matrix movement into the classic stepped continuous matrix.',prereq:'Prerequisites: 64.0 Stepping and 70.0 Your First Matrixes.',videos:[['The Classic Matrix — stepped continuous matrix','V1EVGWemGns']]},
+  h72:{code:'72.0',name:'Matrix Variations',tier:'Expert',url:'https://www.masterflowarts.com'+H+'expert/72-0-matrix-variations',desc:'Explore stepping and matrixes as the next layer beyond the classic matrix.',prereq:'Prerequisite: 71.0 The Classic Matrix.',videos:[['Stepping and Matrixes','vs6AnbQQa1Q']]},
+  h65:{code:'65.0',name:'Horizontal and Stepping Tech',tier:'Expert',url:'https://www.masterflowarts.com'+H+'expert/65-0-horizontal-and-stepping-tech',desc:'Expert-level branch shown in the supplied skill tree. The current official page has no embedded lesson video.',prereq:'Expert branch; see the source skill tree.',videos:[]},
+  h67:{code:'67.0',name:'Rolling It Everywhere',tier:'Expert',url:H_TREE,desc:'A future-update branch in the revised tree, shown as an advanced destination rather than a currently published tutorial.',prereq:'Shown as a Future Update in the revised source diagram.',videos:[]},
+  c4:{code:'4.0',name:'Static Chi Roll Variations',tier:'Competent',url:'https://www.masterflowarts.com'+C+'static-chi-rolls/4-0-static-chi-roll-variations',desc:'Explore eccentric Chi Rolls, pivot variations, timing, bridges, and the darkside family.',prereq:'Prerequisites: 3.0 Split-Time Chi Rolls, 52.0 Single Contact Foundations, and 53.0 Pivots.',videos:[['Eccentric Chi Rolls','HjQPyVqdqic'],['Hand and Elbow Pivots — clockwise','163aNMGY3Jg'],['Hand and Elbow Pivots — counter-clockwise','n-a7zD7Kz14'],['Bridges','kcm4SrE1QzI'],['Chi Roll Timing — rolling away','AhjDG6nmfLA'],['Chi Roll Timing — rolling towards','aphJGrZmTkk'],['Darkside Chi Rolls — rolling away','9EVEQoBePzk'],['Darkside Chi Rolls — rolling towards','LJkBOj9qtRU']]},
+  c5:{code:'8.0',name:'Vertical Chi Rolls',tier:'Competent',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/8-0-vertical-chi-rolls',desc:'Take Chi Rolls into the vertical plane, exploring roll direction and spin direction combinations.',prereq:'Prerequisite: 3.0 Split-Time Chi Rolls.',videos:[['Roll Away, Spin Backwards','Y5MN4trfAho'],['Roll Towards, Spin Forwards','fly_d4G9jvY'],['Roll Away, Spin Forwards','-LXwlRT8YiY'],['Roll Towards, Spin Backwards','9qbNtsfwAsM']]},
+  c6:{code:'5.0',name:'Extra Chi Roll Spins',tier:'Competent',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/5-0-extra-chi-roll-spins',desc:'Build extra half-spins and full spins into the Chi Roll using pressed and pivot variations.',prereq:'Prerequisites: 8.0 Vertical Chi Rolls, 21.0 Pressed Rolls, and 53.0 Pivots.',videos:[['Extra Half Spins — pressed, spinning backwards','gmNwDdIhrFk'],['Extra Half Spins — pressed, spinning forwards','zmANKxHI4Do'],['Extra Half Spins — pivots, spinning backwards','1nPHGpbIc5w'],['Extra Half Spins — pivots, spinning forwards','OTpys20eva4'],['Extra Full Spins — rolling away, spin backwards','gNR57-_417g'],['Extra Full Spins — rolling away, spin forwards','Q0ppuCnhGls'],['Spin backwards, roll away','EPJJCOGyD2o'],['Spin backwards, roll towards','1TxurjwQGKg']]},
+  c7:{code:'9.0',name:'Turning with Chi Rolls',tier:'Competent',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/9-0-turning-with-chi-rolls',desc:'Add body turns to the Chi Roll, including turning with bridges.',prereq:'Prerequisite: 8.0 Vertical Chi Rolls.',videos:[['Simple Turning — rolling away','LkCLoCSLKsA'],['Simple Turning — rolling towards','D8RQPCtGt8U'],['Turning with Bridges — roll away/towards, spin backwards/forwards','YQ1DCeTKvXk'],['Turning with Bridges — roll away/towards, spin forwards/backwards','cwlJ39a1kAA']]},
+  c8:{code:'6.0',name:'Anti-Spin Techniques',tier:'Proficient',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/6-0-anti-spin-techniques',desc:'Develop anti-spin techniques through right-side and left-side roll/spin direction combinations.',prereq:'Prerequisite: 8.0 Vertical Chi Rolls.',videos:[['Right Side — roll away, spin backwards','0sVUDN3OYYg'],['Right Side — roll towards, spin backwards','znzbILXdn5Y'],['Right Side — roll away, spin forwards','EkonbJZPfYY'],['Right Side — roll towards, spin forwards','G5pm6T12qQs'],['Left Side — roll away, spin backwards','S2XirwU-2GM'],['Left Side — roll towards, spin backwards','mLE1h5jwM-k'],['Left Side — roll away, spin forwards','KKDDy6TyXx8'],['Left Side — roll towards, spin forwards','3UZC7Zyt5vc']]},
+  c9:{code:'7.0',name:'Turning with Anti-Spin',tier:'Proficient',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/7-0-turning-with-anti-spin',desc:'Combine turning with anti-spin Chi Roll patterns. The official page currently describes the variations but does not expose embedded tutorial clips.',prereq:'Prerequisite: 6.0 Anti-Spin Techniques.',videos:[]},
+  c10:{code:'12.0',name:'Chi Rewinds',tier:'Competent',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/12-0-chi-rewinds',desc:'Practice two-handed traps, locks, and rewinds in horizontal and vertical directions.',prereq:'Prerequisite: 3.0 Split-Time Chi Rolls.',videos:[['Two-Handed Rewinds — horizontal rolling away','PRlFpbqrFUc'],['Two-Handed Rewinds — horizontal rolling towards','5C0pLw6cjWE'],['Two-Handed Rewinds — vertical rolling away','SKflXE4Dd7E'],['Two-Handed Rewinds — vertical rolling towards','i6-zF0BbyC4']]},
+  c11:{code:'13.0',name:'Plane Changing (Traps / Locks)',tier:'Proficient',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/13-0-plane-changing-trapslocks',desc:'Use traps, locks, and box Chi Rolls to change planes while preserving a connected pathway.',prereq:'Prerequisite: 12.0 Rewinds.',videos:[['Plane Changing — rolling away','CZDW3CY06Xg'],['Plane Changing — rolling towards','xjaA1MLDMs0'],['Box Chi Rolls — rolling away','Vq2PLfd5w5g'],['Box Chi Rolls — rolling towards','Gvd8tOROVQA']]},
+  c12:{code:'14.0',name:'Chi Transition Foundations',tier:'Competent',url:C_TREE,desc:'A foundational transition branch used to connect Chi Roll families and movement patterns.',prereq:'Shown as a connector branch in the supplied revised Chi Roll tree.',videos:[]},
+  c13:{code:'10–11',name:'Vertical Weaves, Windmills & Fountains',tier:'Proficient',url:'https://www.masterflowarts.com'+C+'vertical-chi-rolls/10-0-vertical-chi-weaves',desc:'Explore high and low Chi Roll weaves, your first fountain, and windmill patterns. Each clip is a distinct direction/timing variation.',prereq:'10.0 and 11.0 both follow 9.0 Turning with Chi Rolls.',videos:[['High Weaves — split time, rolling away','kcRy_PTgnDg'],['High Weaves — split time, rolling towards','Q2BIBofuUy0'],['High Weaves — same time, rolling away','F9wDSBiaKws'],['High Weaves — same time, rolling towards','A9W-cunR6tY'],['Low Weaves — split time, rolling away','I-P1bn6QuCs'],['Low Weaves — split time, rolling towards','HzjAUaj1a4Q'],['Low Weaves — same time, rolling away','rHNOg1wASAs'],['Low Weaves — same time, rolling towards','Yjk4DafLNWw'],['Your First Fountain — rolling away','LJS7V1lEZvU'],['Your First Fountain — rolling towards','uHgHnIY-N-0'],['Windmills — rolling away','KFADE4BKnSg'],['Windmills — rolling towards','OWO6mmZUV_M']]},
+  c14:{code:'15–17',name:'Horizontal Chi Rolls & Weaves',tier:'Competent',url:'https://www.masterflowarts.com'+C+'horizontal-chi-rolls/15-0-horizontal-chi-rolls',desc:'Move the Chi Roll into horizontal pathways, then connect the family through horizontal Chi Weaves.',prereq:'15.0 Horizontal Chi Rolls follows 1.0 One Sided Chi Rolls. 17.0 Horizontal Chi Weaves follows 15.0.',videos:[['Horizontal Chi Rolls — rolling away, clockwise','h0wpBMGz6dM'],['Horizontal Chi Rolls — rolling towards, clockwise','RwOU84xgAuY'],['Horizontal Chi Rolls — rolling away, counter-clockwise','BWnjhKj4QTc'],['Horizontal Chi Rolls — rolling towards, counter-clockwise','_5s7z8SG4PA']]},
+  c20:{code:'17.0',name:'Horizontal Chi Weaves',tier:'Proficient',url:'https://www.masterflowarts.com'+C+'horizontal-chi-rolls/17-0-horizontal-chi-weaves',desc:'Four horizontal Chi Weave variations are embedded on the official lesson page. Their individual YouTube IDs are not exposed in the page text index, so use the official lesson link or the full Tricktionary archive.',prereq:'Prerequisite: 15.0 Horizontal Chi Rolls.',videos:[]},
+  c15:{code:'16–18',name:'Vi-Chi Circular Family',tier:'Proficient',url:'https://www.masterflowarts.com'+C+'horizontal-chi-rolls/16-0-vi-chi-circular-chi-rolls',desc:'Explore circular Vi-Chi rolls in clockwise and counter-clockwise directions, then add anti-spin and isolation variations.',prereq:'16.0 follows 15.0 Horizontal Chi Rolls; 18.0 Vi-Chi Variations follows 16.0.',videos:[['Vi-Chi — rolling away, clockwise','MHNE-Q_bV7o'],['Vi-Chi — rolling towards, clockwise','Q1n2xxUMG7I'],['Vi-Chi — rolling away, counter-clockwise','fYcbNU-GCOU'],['Vi-Chi — rolling towards, counter-clockwise','Pf7rm8cDIcI'],['Vi-Chi Variations — anti-spin','kHnxRM6_rKs'],['Vi-Chi Variations — isolations','6k_hxAYs7-s']]},
+  c16:{code:'21.0',name:'Pressed Rolls',tier:'Novice',url:'https://www.masterflowarts.com'+C+'pressure-chi-rolls/21-0-pressed-rolls',desc:'Begin the pressed-roll family with T-Rolls and sweeps, including same-time, split-time, and turning patterns.',prereq:'Prerequisite: having a Dragonstaff.',videos:[['T-Rolls — same-time','YcxIone9QME'],['T-Rolls — split-time','tbDgOH0h9gg'],['T-Rolls — moving and turns','PxZmlifDsCQ'],['Tutorial — split-time T-Rolls','gJ8xgGCVdyo'],['Tutorial — same-time T-Rolls','knkATukAjTc'],['Tutorial — turning with T-Rolls','6OTavLxKBNk'],['Sweeps — palms up','ijy1CUlBZZM'],['Sweeps — palms down','hBOEar0n7mc']]},
+  c17:{code:'20–22',name:'Pressure Chi Rolls & Twistees',tier:'Proficient',url:'https://www.masterflowarts.com'+C+'pressure-chi-rolls/21-0-pressed-rolls',desc:'Continue from pressed rolls into Twis-Tees, pressure Chi Rolls, and related weave/corkscrew patterns.',prereq:'The source tree connects 21.0 Pressed Rolls to 22.0 Twistees, while 20.0 Pressure Chi Rolls branches from 1.0 One Sided Chi Rolls.',videos:[['T-Rolls to Twis-Tees','E2_dOAW9PS4'],['Twis-Tees, Weaves, Windmills and Corkscrews','AeDAv5-YAWs'],['Pressure Chi Rolls — rolling away, left','36MCR2J3eWE'],['Pressure Chi Rolls — rolling towards, left','57-yiOJnry8'],['Pressure Chi Rolls — rolling away, right','tTeK5swFKbw'],['Pressure Chi Rolls — rolling towards, right','5i557Z5j1Ak']]},
+  c18:{code:'23–28',name:'Pressure Transitions & Inside Rolls',tier:'Expert',url:C_TREE,desc:'Combine pressure transitions, vertical pressure rolls, turning, plane changing, and inside Chi Rolls.',prereq:'The source tree shows these as a connected advanced pressure/inside family.',videos:[]},
+  c19:{code:'30.0',name:'Combining All Chi Roll Families',tier:'Expert',url:C_TREE,desc:'The capstone combines Chi Roll families. The revised source tree labels this lesson Coming Soon.',prereq:'Capstone node shown as Coming Soon in the source tree.',videos:[]}
+};
+
+
+// Split distinct techniques out of multi-video source pages. These become child nodes
+// on the world map; direction/palm variations remain together in their parent lesson.
+function splitLesson(sourceKey, newKey, newName, predicate, description, prerequisite) {
+  const source = pages[sourceKey];
+  const extracted = source.videos.filter(v => predicate(v[0]));
+  source.videos = source.videos.filter(v => !predicate(v[0]));
+  pages[newKey] = {
+    ...source,
+    name: newName,
+    code: source.code + ' · branch',
+    desc: description,
+    prereq: prerequisite,
+    videos: extracted
+  };
+}
+
+splitLesson('h50','h50turns','Superman Turns',t=>/Superman Turns/.test(t),
+  'A movement branch from the first static-roll family: add turns to Superman, then reverse the turn direction.',
+  'Prerequisite: 50.0 Static and 2-Armed Rolls.');
+splitLesson('h50','h50bridges','Bridges',t=>/^Bridges/.test(t),
+  'Bridge patterns extend the foundational horizontal roll family and lead into continuous rolling pathways.',
+  'Prerequisite: 50.0 Static and 2-Armed Rolls.');
+
+splitLesson('h51','h51minimal','2-Armed Minimal Steve',t=>/Minimal Steve/.test(t),
+  'A focused body-position lesson in the two-armed rolling branch.',
+  'Prerequisites: 51.0 Combining Static Rolls.');
+splitLesson('h51','h51chest','2-Armed Chest Roll',t=>/Chest Roll/.test(t),
+  'A focused chest-contact variation in the two-armed rolling branch.',
+  'Prerequisites: 51.0 Combining Static Rolls.');
+
+splitLesson('h52','h52duckout','Duckout / Minimal Steve',t=>/Duckout/.test(t),
+  'A one-point-of-contact body position used to develop balance and control.',
+  'Prerequisite: 52.0 One Point of Contact.');
+splitLesson('h52','h52chest','Chest Roll / Minimal Chest Steve',t=>/Chest Roll/.test(t),
+  'A chest-contact variation from the one-point-of-contact branch.',
+  'Prerequisite: 52.0 One Point of Contact.');
+
+splitLesson('h53','h53combover','Combover',t=>/Combover/.test(t),
+  'A hand-pivot pathway that builds toward continuous hand manipulation.',
+  'Prerequisite: 53.0 Hand Pivots and Spins.');
+splitLesson('h53','h53handspins','Hand Spins',t=>/Hand Spins/.test(t),
+  'Learn the hand-spin branch before exploring isolation and anti-spin variations.',
+  'Prerequisite: 53.0 Hand Pivots and Spins.');
+
+splitLesson('h56','h56shoulderEntry','Body-Entry Elbow Pivots',t=>/shoulder entry/i.test(t),
+  'A body-entry variation that links elbow pivots into shoulder pathways.',
+  'Prerequisite: 56.0 Arm Pivots.');
+splitLesson('h56','h56shoulders','Shoulder Pivots',t=>/^Shoulder Pivots/.test(t),
+  'Continue from elbow pivots into shoulder pivots and body-entry connections.',
+  'Prerequisite: 56.0 Arm Pivots.');
+
+splitLesson('h57','h57superSpin','SuperSpin & Antiturn',t=>/Superspin and Antiturn/i.test(t),
+  'An advanced pivot combination shown as a distinct branch in the supplied advanced horizontal diagram.',
+  'Prerequisite: 57.0 Combining Arm Pivots.');
+
+splitLesson('h58','h58back','Back Pivots',t=>/Back Pivots/.test(t),
+  'A body-pivot branch focusing on the back pathway.',
+  'Prerequisite: 58.0 Body Pivots.');
+splitLesson('h58','h58chest','Chest Pivots',t=>/Chest Pivots/.test(t),
+  'A body-pivot branch focusing on the chest pathway.',
+  'Prerequisite: 58.0 Body Pivots.');
+
+splitLesson('h62','h62one','One-Handed Traps & Rewinds',t=>/One-Armed/.test(t),
+  'A one-handed rewind branch for changing direction while maintaining control.',
+  'Prerequisite: 62.0 Rewinds.');
+splitLesson('h62','h62two','Two-Handed Rewinds',t=>/Two-Handed/.test(t),
+  'A two-handed rewind branch with rolling-away and rolling-towards variations.',
+  'Prerequisite: 62.0 Rewinds.');
+
+splitLesson('h60','h60combine','Combining Takeouts, Place-ons & Pivots',t=>/Combining pivots/.test(t),
+  'Combine pivots, rewinds, takeouts, place-ons and putbacks into connected rolling phrases.',
+  'Prerequisite: 60.0 Continuous Rolling Tech.');
+
+splitLesson('h69','h69upper','Upper Arm Propellors',t=>/Upper Arms/.test(t),
+  'Continue the propellor family from the wrists and forearms into the upper arms.',
+  'Prerequisite: 69.0 Propellors.');
+splitLesson('h69','h69prayers','Prayer Rolls',t=>/Prayers/.test(t),
+  'A prayer-roll branch shown downstream of the propellor family in the supplied advanced diagram.',
+  'Prerequisite: 69.0 Propellors.');
+
+splitLesson('h64','h64forearms','Forearm Stepping',t=>/^Forearms$/.test(t),
+  'The forearm stepping path from the advanced horizontal tree.',
+  'Prerequisite: 64.0 Stepping.');
+splitLesson('h64','h64upper','Upper-Arm Stepping',t=>/^Upper Arms$/.test(t),
+  'The upper-arm stepping path from the advanced horizontal tree.',
+  'Prerequisite: 64.0 Stepping.');
+splitLesson('h64','h64throat','Throatside Stepping',t=>/Throatside/.test(t),
+  'The throatside stepping path from the advanced horizontal tree.',
+  'Prerequisite: 64.0 Stepping.');
+
+splitLesson('h70','h70front','Frontside Matrix',t=>/Frontside Matrix/.test(t),
+  'The frontside matrix branch, one of the two foundations for the Classic Matrix.',
+  'Prerequisite: 70.0 Your First Matrixes.');
+splitLesson('h70','h70back','Backside Matrix',t=>/Backside Matrix/.test(t),
+  'The backside matrix branch, one of the two foundations for the Classic Matrix.',
+  'Prerequisite: 70.0 Your First Matrixes.');
+
+// Additional named techniques found in the lesson-video sets become their own
+// child nodes. Palm/direction variants stay together under one technique so the
+// map remains a skill tree rather than one node per camera angle.
+
+// Horizontal foundations: separate the three distinct static-roll techniques.
+splitLesson('h50','h50handpass','Hand Pass',t=>/^Hand Pass/.test(t),
+  'A distinct horizontal foundation shown beside Superman and Horizontal Throw in the official lesson.',
+  'Prerequisite: 50.0 Static and 2-Armed Rolls.');
+splitLesson('h50','h50throw','Horizontal Throw',t=>/^Horizontal Throw/.test(t),
+  'A separate throw pathway in the first horizontal foundation lesson.',
+  'Prerequisite: 50.0 Static and 2-Armed Rolls.');
+
+// One-point and continuous-roll details: keep the source's prerequisites intact.
+splitLesson('h62','h62body','Body & Arm Traps / Rewinds',t=>/Body and Arm Traps/.test(t),
+  'The body-and-arm rewind entry that introduces the wider rewind family.',
+  'Prerequisite: 66.0 Continuous Rolling and 62.0 Rewinds foundations.');
+splitLesson('h60','h60takeouts','Takeouts',t=>/^TakeOuts$/i.test(t),
+  'Release and recover the staff through the takeout pathway.',
+  'Prerequisites: 57.0 Combining Arm Pivots and 62.0 Rewinds.');
+splitLesson('h60','h60placeons','Place-ons',t=>/^Place-Ons$/i.test(t),
+  'Re-enter the rolling pathway through controlled place-ons.',
+  'Prerequisites: 57.0 Combining Arm Pivots and 62.0 Rewinds.');
+
+// Static Chi Roll foundations: palms-down, palms-up, and darkside are branches
+// of the same root technique. The root keeps the core tutorials as its entry gate.
+splitLesson('c1','c1palmsup','One-Sided Chi Roll · Palms Up',t=>/^Palms up/.test(t),
+  'The palms-up side of the one-sided Chi Roll, with left/right and away/towards practice.',
+  'Prerequisite: 1.0 One Sided Chi Rolls.');
+splitLesson('c1','c1darkside','One-Sided Chi Roll · Darkside',t=>/^Darkside/.test(t),
+  'The darkside direction branch of the one-sided Chi Roll.',
+  'Prerequisite: 1.0 One Sided Chi Rolls.');
+splitLesson('c2','c2palmsup','Same-Time Chi Roll · Palms Up',t=>/^Palms up/.test(t),
+  'Coordinate both arms together in the palms-up grip.',
+  'Prerequisite: 2.0 Same Time Chi Rolls.');
+splitLesson('c3','c3palmsup','Split-Time Chi Roll · Palms Up',t=>/^Palms up/.test(t),
+  'Practice split-time timing with the palms-up grip.',
+  'Prerequisite: 3.0 Split-Time Chi Rolls.');
+splitLesson('c3','c3variations','Split-Time Variations',t=>/Split-time variations/i.test(t),
+  'Additional split-time variations after the core palms-down timing lesson.',
+  'Prerequisite: 3.0 Split-Time Chi Rolls.');
+
+// Extra Chi Roll spins: split by the type of spin, not by each directional clip.
+splitLesson('c6','c6pressed','Extra Half Spins · Pressed',t=>/Extra Half Spins — pressed/.test(t),
+  'Add pressed half-spins to the vertical Chi Roll foundation.',
+  'Prerequisite: 5.0 Extra Chi Roll Spins.');
+splitLesson('c6','c6pivots','Extra Half Spins · Pivots',t=>/Extra Half Spins — pivots/.test(t),
+  'Add pivot-based half-spins to the vertical Chi Roll foundation.',
+  'Prerequisite: 5.0 Extra Chi Roll Spins.');
+splitLesson('c6','c6full','Extra Full Spins',t=>/Extra Full Spins/.test(t),
+  'Build full-spin variations while maintaining the Chi Roll pathway.',
+  'Prerequisite: 5.0 Extra Chi Roll Spins.');
+
+// Turning family: the bridge-assisted turn is a separate technique family.
+splitLesson('c7','c7bridges','Turning with Bridges',t=>/^Turning with Bridges/.test(t),
+  'Use bridges to connect the turning Chi Roll pathways.',
+  'Prerequisite: 9.0 Turning with Chi Rolls.');
+splitLesson('c8','c8left','Anti-Spin · Left Side',t=>/^Left Side/.test(t),
+  'The left-side anti-spin branch, with its rolling and spin-direction variants.',
+  'Prerequisite: 6.0 Anti-Spin Techniques.');
+splitLesson('c10','c10vertical','Vertical Chi Rewinds',t=>/vertical rolling/.test(t),
+  'Rewind while maintaining the vertical rolling plane.',
+  'Prerequisite: 12.0 Rewinds.');
+splitLesson('c11','c11plane','Plane Changing · Traps & Locks',t=>/^Plane Changing/.test(t),
+  'The plane-changing foundation that leads to Box Chi Rolls.',
+  'Prerequisite: 13.0 Plane Changing (Traps / Locks).');
+
+// Vertical Chi weave family: high and low weaves are separate branches; fountains
+// and windmills already have their own nodes above.
+splitLesson('c13','c13low','Low Chi Weaves',t=>/^Low Weaves/.test(t),
+  'Low weave variations with same-time and split-time patterns.',
+  'Prerequisite: 10.0 Vertical Chi Weaves.');
+
+// Pressed-roll family: T-Roll timing variants become separate nodes while the
+// parent lesson remains the introduction and same-time foundation.
+splitLesson('c16','c16split','T-Rolls · Split Time',t=>/^T-Rolls — split-time$|Tutorial — split-time T-Rolls/i.test(t),
+  'Build the split-time pattern after learning the T-Roll foundation.',
+  'Prerequisite: 21.0 Pressed Rolls.');
+splitLesson('c16','c16moving','T-Rolls · Moving & Turning',t=>/T-Rolls — moving and turns|Tutorial — turning with T-Rolls/i.test(t),
+  'Add movement and turns to the T-Roll foundation.',
+  'Prerequisite: 21.0 Pressed Rolls.');
+
+// The advanced vertical diagram also identifies Chest Spins as a distinct branch.
+// No matching direct video was exposed in the linked lesson-page index, so it is
+// kept as an honest source-linked practice node rather than given a guessed clip.
+
+
+
+// Individual source-tree practice records for the pressure / inside-roll branch.
+// These six nodes were present in the supplied diagram but had been missing
+// lesson records in the earlier prototype. Their official lesson links are kept
+// even when the page does not expose a direct YouTube ID in its public text.
+const PRESSURE_BASE='https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/chi-skill-tree-pages/pressure-chi-rolls/';
+pages.c23={code:'23.0',name:'Pressure Transitions & Translations',tier:'Proficient',url:PRESSURE_BASE+'23-0-pressure-transitions-and-translations',desc:'Translate between pressure-roll pathways while preserving the roll. The supplied Chi Roll tree places this after the pressure foundations.',prereq:'Prerequisites: 20.0 Pressure Chi Rolls and the pressed-roll foundations.',videos:[]};
+pages.c24={code:'24.0',name:'Vertical Pressure Chi Rolls',tier:'Proficient',url:PRESSURE_BASE+'24-0-vertical-pressure-chi-rolls',desc:'Carry the pressure-roll family into vertical pathways.',prereq:'Prerequisite: 23.0 Pressure Transitions & Translations.',videos:[]};
+pages.c25={code:'25.0',name:'Pressure Roll Turning',tier:'Proficient',url:PRESSURE_BASE+'25-0-pressure-roll-turning',desc:'Add turning to pressure-roll pathways while maintaining contact and control.',prereq:'Prerequisite: 20.0 Pressure Chi Rolls.',videos:[]};
+pages.c26={code:'26.0',name:'Pressure Roll Plane Changing',tier:'Expert',url:PRESSURE_BASE+'26-0-pressure-roll-plane-changing',desc:'Change planes within pressure-roll techniques.',prereq:'Prerequisite: 25.0 Pressure Roll Turning.',videos:[]};
+pages.c27={code:'27.0',name:'Inside Chi Rolls',tier:'Expert',url:PRESSURE_BASE+'27-0-inside-chi-rolls',desc:'An advanced inside-roll branch shown in the supplied Chi Roll tree.',prereq:'Prerequisite: 26.0 Pressure Roll Plane Changing.',videos:[]};
+pages.c28={code:'28.0',name:'Inside Chi Turning & Plane Changing',tier:'Expert',url:PRESSURE_BASE+'28-0-inside-chi-turning-plane-changing',desc:'Combine inside Chi Rolls with turning and plane changes.',prereq:'Prerequisite: 27.0 Inside Chi Rolls.',videos:[]};
+
+// The advanced diagram gives Pirouettes its own node; the two palm-spin pirouette
+// clips belong there rather than being hidden inside Handspin Variations.
+splitLesson('h54','h55','Pirouettes',t=>/Palm ?Spin Pirouettes/i.test(t),
+  'Explore outward and inward palm-spin pirouettes as their own branch.',
+  'Prerequisite: 54.0 Handspin Variations.');
+pages.h55.code='55.0'; pages.h55.name='Pirouettes'; pages.h55.tier='Proficient';
+
+// Chi-roll tree: separate additional branches and named techniques visible in the
+// advanced diagram, while retaining grouped direction/timing variations.
+splitLesson('c4','c4eccentric','Eccentric Chi Rolls',t=>/Eccentric/.test(t),
+  'An advanced static Chi Roll variation.',
+  'Prerequisites: 4.0 Static Chi Roll Variations and its foundations.');
+splitLesson('c4','c4pivots','Hand & Elbow Pivot Variations',t=>/Hand and Elbow Pivots/.test(t),
+  'Clockwise and counter-clockwise hand/elbow pivot variations.',
+  'Prerequisite: 4.0 Static Chi Roll Variations.');
+splitLesson('c4','c4bridges','Chi Roll Bridges',t=>/^Bridges$/.test(t),
+  'Bridge pathways that connect static Chi Rolls to wider rolling families.',
+  'Prerequisite: 4.0 Static Chi Roll Variations.');
+splitLesson('c4','c4timing','Chi Roll Timing',t=>/Chi Roll Timing/.test(t),
+  'Work on the timing difference between rolling away and rolling towards.',
+  'Prerequisite: 4.0 Static Chi Roll Variations.');
+splitLesson('c4','c4darkside','Darkside Chi Rolls',t=>/Darkside Chi Rolls/.test(t),
+  'Explore the darkside contact direction as a bridge toward pressed-roll families.',
+  'Prerequisite: 4.0 Static Chi Roll Variations.');
+
+splitLesson('c11','c11box','Box Chi Rolls',t=>/Box Chi Rolls/.test(t),
+  'Box Chi Rolls extend plane changing into a defined box pathway.',
+  'Prerequisite: 13.0 Plane Changing (Traps / Locks).');
+
+splitLesson('c13','c13fountains','Fountains',t=>/Fountain/.test(t),
+  'Build your first fountain in both rolling directions.',
+  'Prerequisite: 10.0 Vertical Chi Weaves.');
+splitLesson('c13','c13windmills','Windmills',t=>/Windmills/.test(t),
+  'Explore windmill patterns in both rolling directions.',
+  'Prerequisite: 10.0 Vertical Chi Weaves.');
+
+splitLesson('c15','c15variations','Vi-Chi Variations',t=>/Vi-Chi Variations/.test(t),
+  'Anti-spin and isolation variations of circular Vi-Chi rolls.',
+  'Prerequisite: 16.0 Vi-Chi (Circular) Chi Rolls.');
+
+splitLesson('c16','c16sweeps','T-Roll Sweeps',t=>/^Sweeps/.test(t),
+  'Add palms-up and palms-down sweeps after the T-Roll foundation.',
+  'Prerequisite: 21.0 Pressed Rolls / T-Rolls.');
+
+splitLesson('c17','c17twistees','Twistees, Weaves & Corkscrews',t=>/Twis-Tees/.test(t),
+  'A linked family of Twis-Tees, weaves, windmills and corkscrew patterns.',
+  'Prerequisite: 21.0 Pressed Rolls.');
+
+// Individual directions of 17.0 are nodes on the source tree; the IDs are not
+// exposed in the source-page text, so these are honest source-linked checkpoints.
+for (const [key,name,desc] of [
+  ['c20awayCW','Rolling Away · Clockwise','17.0 Horizontal Chi Weaves — rolling away, clockwise. The matching clip is listed on the official lesson page; its direct ID is not visible in the page text index.'],
+  ['c20awayCCW','Rolling Away · Counter-Clockwise','17.0 Horizontal Chi Weaves — rolling away, counter-clockwise. The matching clip is listed on the official lesson page; its direct ID is not visible in the page text index.'],
+  ['c20towardsCW','Rolling Towards · Clockwise','17.0 Horizontal Chi Weaves — rolling towards, clockwise. The matching clip is listed on the official lesson page; its direct ID is not visible in the page text index.'],
+  ['c20towardsCCW','Rolling Towards · Counter-Clockwise','17.0 Horizontal Chi Weaves — rolling towards, counter-clockwise. The matching clip is listed on the official lesson page; its direct ID is not visible in the page text index.']
+]) pages[key]={code:'17.0',name,tier:'Proficient',url:'https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/chi-skill-tree-pages/horizontal-chi-rolls/17-0-horizontal-chi-weaves',desc,prereq:'Prerequisite: 15.0 Horizontal Chi Rolls.',videos:[]};
+
+// Advanced vertical/other diagram practice pages. Video links are attached when a
+// verified source clip exists; otherwise the official playlist is offered as a source.
+const V_PLAYLISTS='https://www.youtube.com/@MasterFlowArtsDemoVids/playlists';
+function addVerticalPracticePage(id,code,name,desc,prereq='See the supplied Advanced Vertical & Other tree for prerequisites.') {
+  pages[id]={code,name,tier:'Competent',url:V_PLAYLISTS,desc,prereq,videos:[]};
+}
+const verticalPages=[
+ ['vAmbi','V-00','Ambidexterity','Build comfortable control on both sides before progressing through the vertical and other branches.','Foundational principle shown at the top of the advanced vertical diagram.'],
+ ['vTracing','V-01','Tracing: Body & Arm Contact','Trace with one side in contact with the body and the other side in contact with the arm.','Foundational tracing contact pattern.'],
+ ['vThrowsTaps','V-02','Throws · Taps','Introduce tap-style throws while keeping the staff path controlled.','Prerequisite: staff familiarity and tracing foundations.'],
+ ['vThrowsSpins','V-03','Throws · Spins','Progress from taps to spinning throws.','Prerequisite: Throws · Taps.'],
+ ['vHeadRolls','V-04','Head Rolls','A separate head-roll family shown on the advanced vertical and other diagram.','Prerequisite: ambidexterity and staff awareness.'],
+ ['vBackHead','V-04a','Back of Head','A head-roll pathway over the back of the head.','Prerequisite: Head Rolls.'],
+ ['vBrow','V-04b','Brow','A brow pathway within the head-roll family.','Prerequisite: Head Rolls.'],
+ ['vHeadContinuous','V-04c','Continuous Head Roll','Link the head-roll pathway into a continuous cycle.','Prerequisite: Back of Head and Brow.'],
+ ['vHeadUpAround','V-04d','Up & Around','An up-and-around variation from the head-roll branch.','Prerequisite: Head Rolls.'],
+ ['vHeadEntryExit','V-04e','Front / Back Entrance & Exit','Practice entering and exiting the head-roll pathway from the front and back.','Prerequisite: Head Rolls.'],
+ ['vHeadCombined','V-04f','Combined Head Rolls','Combine the head-roll variations into one continuous phrase.','Prerequisite: Head Rolls and its variations.'],
+ ['vVerticalFoundations','V-05','Vertical Foundations','Foundational hand-to-shoulder and shoulder-to-hand paths in the vertical plane.','Foundational branch shown in the supplied advanced vertical diagram.'],
+ ['vHelix','V-05a','Helix Shoulder Paths','Helix hand-to-shoulder and shoulder-to-hand paths (vertical shoulder pivots).','Prerequisite: Vertical Foundations.'],
+ ['vHandShoulder','V-05b','Hand to Shoulder Paths','Back-to-front and front-to-back hand-to-shoulder paths.','Prerequisite: Vertical Foundations.'],
+ ['vShoulderHand','V-05c','Shoulder to Hand Paths','Back-to-front and front-to-back shoulder-to-hand paths.','Prerequisite: Vertical Foundations.'],
+ ['vCounterHandShoulder','V-05d','Counter-Roll Hand to Shoulder','Counter-roll hand-to-shoulder pathways.','Prerequisite: Hand to Shoulder Paths.'],
+ ['vCounterShoulderHand','V-05e','Counter-Roll Shoulder to Hand','Counter-roll shoulder-to-hand pathways.','Prerequisite: Shoulder to Hand Paths.'],
+ ['vDragonWingsMoving','V-06','Dragon Wings · Moving Arm','Dragon wings with a moving arm position.','Prerequisite: Hand to Shoulder Paths.'],
+ ['vDragonWingsFront','V-06a','Dragon Wings · Frontside','Frontside dragon wings with the same arm position.','Prerequisite: Shoulder to Hand Paths.'],
+ ['vDragonWingsBack','V-06b','Dragon Wings · Backside','Backside dragon wings with the same arm position.','Prerequisite: Shoulder to Hand Paths.'],
+ ['vCombiningWings','V-06c','Combining Dragon Wings','Link the moving-arm, frontside and backside wing pathways.','Prerequisite: Dragon Wings foundations.'],
+ ['vRetroWings','V-06d','Retro Wings','A shoulder-hand-shoulder variation from the advanced tree.','Prerequisite: Dragon Wings foundations.'],
+ ['vDemonWings','V-06e','Demon Wings','Counter-roll wings built from the vertical roll foundations.','Prerequisite: Dragon Wings foundations.'],
+ ['vHalos','V-07','Halos','Introduce the halo pathway.','Prerequisite: Vertical Foundations.'],
+ ['vAngelRoll','V-07a','Angel Roll','A roll variation shown downstream of Halos.','Prerequisite: Halos.'],
+ ['vAntiHalo','V-07b','Anti Halo','An anti-halo branch in the advanced vertical tree.','Prerequisite: Halos.'],
+ ['vDevilsRoll','V-07c','Devil’s Roll','A follow-on from Anti Halo.','Prerequisite: Anti Halo.'],
+ ['vFishTails','V-08','Rolling Fishtails','A four-part rolling fishtail family.','Prerequisite: Vertical Foundations.'],
+ ['vAdvancedVertical','V-09','Advanced Vertical Rolls','Advanced vertical rolling combinations and transitions.','Prerequisite: the vertical foundation branches.'],
+ ['vPendulums','V-10','Pendulums, Stalls & Rocking','A separate vertical-control family covering pendulums, stalls and rocking.','Foundational pendulum/stall branch.'],
+ ['vSimplePendulums','V-10a','Simple Pendulums & Stalls','Learn the simple pendulum and stall foundations.','Prerequisite: Pendulums, Stalls & Rocking.'],
+ ['vRockShoulderHand','V-10b','Rocking · Shoulder to Hand','Rocking through shoulder-to-hand paths.','Prerequisite: Simple Pendulums and Stalls.'],
+ ['vRockHandShoulder','V-10c','Rocking · Hand to Shoulder','Rocking through hand-to-shoulder paths.','Prerequisite: Simple Pendulums and Stalls.'],
+ ['vStallPositions','V-10d','Stall Positions & Planes','Explore controlled stall positions across planes.','Prerequisite: Simple Pendulums and Stalls.'],
+ ['vIsolatedStalls','V-10e','One-Handed Isolated Stalls','Four one-handed isolated stall positions.','Prerequisite: Elbow pivots / fei cha base.'],
+ ['vTranslationStalls','V-10f','Translation Stalls','Translate out of stalls without losing the flow.','Prerequisite: Rocking pathways and stall positions.'],
+ ['vFloats','V-10g','Floats','Develop float pathways from isolated stalls.','Prerequisite: One-Handed Isolated Stalls.'],
+ ['vAntiSpinStalls','V-10h','Antispin / Isolation Stalls','Add anti-spin and isolation to stall work.','Prerequisite: Stall Positions and Planes.'],
+ ['vFloatingTranslations','V-10i','Floating Translations','Combine floats and translation stalls.','Prerequisite: Translation Stalls and Floats.'],
+ ['vHorizontalTransitions','V-10j','Horizontal Transitions','Move from the vertical rocking/stall family into horizontal transitions.','Prerequisite: Floating Translations.'],
+ ['vTipping','V-10k','Tipping','A separate tipping variation shown in the advanced vertical tree.','Prerequisite: Simple Pendulums and Stalls.'],
+ ['vRockingAngel','V-10l','Rocking Angel','A rocking-angel combination.','Prerequisite: the rocking shoulder/hand pathways.'],
+ ['vPartner','V-11','Partner Dragonstaff','A partner-flow branch connecting T-Rolls, Chi Rolls, bridges and takeouts/place-ons.','Partner Dragonstaff foundation.'],
+ ['vTRollSame','V-11a','Partner T-Roll · Same Time','Partner T-Roll performed in the same-time pattern.','Prerequisite: Partner Dragonstaff.'],
+ ['vTRollSplit','V-11b','Partner T-Roll · Split Time','Partner T-Roll performed in the split-time pattern.','Prerequisite: Partner Dragonstaff.'],
+ ['vPartnerTRolls','V-11c','Partner T-Rolls','Combine the same-time and split-time partner T-Roll paths.','Prerequisite: both partner T-Roll patterns.'],
+ ['vPartnerChi','V-11d','Partner Chi Rolls','Partner Chi Roll positions and transitions.','Prerequisite: Partner Dragonstaff.'],
+ ['vPartnerBridges','V-11e','Partner Bridges','Partner bridge patterns.','Prerequisite: Partner Dragonstaff.'],
+ ['vPartnerTakeouts','V-11f','Partner Takeouts / Place-ons','Partner takeout and place-on transitions.','Prerequisite: Partner Dragonstaff.'],
+ ['vChiTrans','V-11g','Chi Transition Foundations','Transition points for forearm, upper-arm and wrist/elbow/shoulder paths.','Prerequisite: Partner Chi Rolls and Partner Bridges.'],
+ ['vFreeMovement','V-11h','Free Movement While Maintaining Roll','The partner/transition capstone: free movement while maintaining a roll.','Prerequisite: Chi Transition Foundations and the partner branches.']
+];
+verticalPages.forEach(p=>addVerticalPracticePage(...p));
+
+const nodes={
+  h50:{id:'h50',title:'Static & 2-Armed Rolls',realm:'horizontal',tier:'Novice',needs:[],skills:['h50'],pos:[9,72],region:'Verdant Grove'},
+  c1:{id:'c1',title:'One-Sided Chi Rolls',realm:'shared',tier:'Novice',needs:[],skills:['c1'],pos:[19,64],region:'Verdant Grove'},
+  c2:{id:'c2',title:'Same Time Chi Rolls',realm:'shared',tier:'Novice',needs:['c1'],skills:['c2'],pos:[29,73],region:'Verdant Grove'},
+  c3:{id:'c3',title:'Split-Time Chi Rolls',realm:'shared',tier:'Novice',needs:['c2'],skills:['c3'],pos:[39,64],region:'Verdant Grove'},
+  h51:{id:'h51',title:'Combining Static Rolls',realm:'horizontal',tier:'Novice',needs:['h50','c2'],skills:['h51'],pos:[49,73],region:'Frostfall Peaks',boss:{name:'The Thorn Guardian',emoji:'🌳',copy:'The grove sentinel has twisted the first flame into tangled roots. Show that you can blend the foundational rolls and the guardian will release the path.'}},
+  h52:{id:'h52',title:'One Point of Contact',realm:'horizontal',tier:'Competent',needs:['h51'],skills:['h52'],pos:[59,64],region:'Frostfall Peaks'},
+  h53:{id:'h53',title:'Hand Pivots & Spins',realm:'horizontal',tier:'Competent',needs:['h50'],skills:['h53'],pos:[69,73],region:'Frostfall Peaks'},
+  h56:{id:'h56',title:'Arm Pivots',realm:'horizontal',tier:'Competent',needs:['h50'],skills:['h56'],pos:[79,64],region:'Frostfall Peaks'},
+  h66:{id:'h66',title:'Continuous Rolling',realm:'horizontal',tier:'Competent',needs:['c3','h52'],skills:['h66'],pos:[89,72],region:'Emberforge'},
+  h57:{id:'h57',title:'Combine the Pivots',realm:'horizontal',tier:'Competent',needs:['h53','h56','h66'],skills:['h57'],pos:[87,48],region:'Emberforge',boss:{name:'The Ashen Warden',emoji:'🛡️',copy:'The Ashen Warden guards the forge. Blend hand pivots, arm pivots, and continuous rolling to break the ward.'}},
+  h62:{id:'h62',title:'Rewinds & Traps',realm:'horizontal',tier:'Competent',needs:['h66'],skills:['h62'],pos:[75,53],region:'Emberforge'},
+  h68:{id:'h68',title:'Caged Techniques',realm:'horizontal',tier:'Competent',needs:['h62'],skills:['h68'],pos:[63,44],region:'Emberforge'},
+  h69:{id:'h69',title:'Propellors',realm:'horizontal',tier:'Competent',needs:['h66'],skills:['h69'],pos:[50,54],region:'Stormveil'},
+  h54:{id:'h54',title:'Handspin Variations',realm:'horizontal',tier:'Proficient',needs:['h53handspins'],skills:['h54'],pos:[37,44],region:'Stormveil'},
+  h58:{id:'h58',title:'Body Pivots',realm:'horizontal',tier:'Proficient',needs:['h57'],skills:['h58'],pos:[24,54],region:'Stormveil'},
+  h59:{id:'h59',title:'Continuous Body Spins',realm:'horizontal',tier:'Proficient',needs:['h58'],skills:['h59'],pos:[11,44],region:'Stormveil'},
+  h60:{id:'h60',title:'Continuous Rolling Tech',realm:'horizontal',tier:'Proficient',needs:['h57','h62'],skills:['h60'],pos:[16,25],region:'Stormveil'},
+  h61:{id:'h61',title:'Single-Contact Rolls',realm:'horizontal',tier:'Proficient',needs:['h60'],skills:['h61'],pos:[29,34],region:'Stormveil'},
+  h64:{id:'h64',title:'Stepping',realm:'horizontal',tier:'Proficient',needs:['h60'],skills:['h64'],pos:[42,25],region:'Starfall'},
+  h63:{id:'h63',title:'Plane Changing',realm:'horizontal',tier:'Proficient',needs:['h62'],skills:['h63'],pos:[55,34],region:'Starfall'},
+  h70:{id:'h70',title:'First Matrixes',realm:'horizontal',tier:'Proficient',needs:['h69'],skills:['h70'],pos:[68,25],region:'Starfall'},
+  h71:{id:'h71',title:'The Classic Matrix',realm:'horizontal',tier:'Proficient',needs:['h64','h70'],skills:['h71'],pos:[81,34],region:'Starfall',boss:{name:'The Tempest Dragon',emoji:'🐲',copy:'A storm dragon guards the matrix gate. Link stepping and matrix pathways into one continuous pattern to calm the storm.'}},
+  hExpert:{id:'hExpert',title:'Master Horizontal Rolling',realm:'horizontal',tier:'Expert',needs:['h59','h61','h63','h65','h67','h71','h72'],skills:['hMaster'],pos:[93,22],region:'Starfall',boss:{name:'The Nullweaver',emoji:'🕷️',copy:'The Nullweaver is trying to freeze every movement in Aetheria. Bring the branches together and turn the stillness into flow.'}},
+  c4:{id:'c4',title:'Static Variations',realm:'chi',tier:'Competent',needs:['c3','h52','h53'],skills:['c4'],pos:[12,44],region:'Frostfall Peaks'},
+  c5:{id:'c5',title:'Vertical Chi Rolls',realm:'chi',tier:'Competent',needs:['c3'],skills:['c5'],pos:[24,54],region:'Frostfall Peaks'},
+  c16:{id:'c16',title:'Pressed Rolls',realm:'chi',tier:'Novice',needs:[],skills:['c16'],pos:[36,44],region:'Verdant Grove'},
+  c6:{id:'c6',title:'Extra Chi Roll Spins',realm:'chi',tier:'Competent',needs:['c5','c16','h53'],skills:['c6'],pos:[48,54],region:'Emberforge'},
+  c7:{id:'c7',title:'Turning with Chi Rolls',realm:'chi',tier:'Competent',needs:['c5'],skills:['c7'],pos:[60,44],region:'Emberforge'},
+  c8:{id:'c8',title:'Anti-Spin Techniques',realm:'chi',tier:'Proficient',needs:['c5'],skills:['c8'],pos:[72,54],region:'Emberforge'},
+  c9:{id:'c9',title:'Turning with Anti-Spin',realm:'chi',tier:'Proficient',needs:['c7','c8'],skills:['c9'],pos:[84,44],region:'Stormveil',boss:{name:'The Gloam Wyrm',emoji:'🐉',copy:'A shadow wyrm twists the turning currents. Combine anti-spin and body turns to restore their direction.'}},
+  c10:{id:'c10',title:'Chi Rewinds',realm:'chi',tier:'Competent',needs:['c3'],skills:['c10'],pos:[90,70],region:'Frostfall Peaks'},
+  c11:{id:'c11',title:'Plane Changing',realm:'chi',tier:'Proficient',needs:['c10'],skills:['c11'],pos:[78,80],region:'Emberforge'},
+  c12:{id:'c12',title:'Chi Transition Foundations',realm:'chi',tier:'Competent',needs:['c10','c11'],skills:['c12'],pos:[66,70],region:'Emberforge'},
+  c13:{id:'c13',title:'Weaves, Windmills & Fountains',realm:'chi',tier:'Proficient',needs:['c7'],skills:['c13'],pos:[54,80],region:'Stormveil'},
+  c14:{id:'c14',title:'Horizontal Chi Family',realm:'chi',tier:'Competent',needs:['c1'],skills:['c14'],pos:[42,70],region:'Stormveil'},
+  c20:{id:'c20',title:'Horizontal Chi Weaves',realm:'chi',tier:'Proficient',needs:['c14'],skills:['c20'],pos:[9,30],region:'Stormveil'},
+  c15:{id:'c15',title:'Vi-Chi Circular Family',realm:'chi',tier:'Proficient',needs:['c14'],skills:['c15'],pos:[30,80],region:'Stormveil'},
+  c17:{id:'c17',title:'Pressure Chi Rolls',realm:'chi',tier:'Proficient',needs:['c16','c1'],skills:['c17'],pos:[18,70],region:'Stormveil'},
+  c18:{id:'c18',title:'Inside Rolls & Pressure Transitions',realm:'chi',tier:'Expert',needs:['c17'],skills:['c18'],pos:[9,54],region:'Starfall'},
+  c19:{id:'c19',title:'All-Family Mastery',realm:'chi',tier:'Expert',needs:['c9','c12','c13','c13low','c13fountains','c13windmills','c15','c15variations','c18','c20awayCW','c20awayCCW','c20towardsCW','c20towardsCCW','c16sweeps','c17twistees','c23','c24','c25','c26','c27','c28'],skills:['c19'],pos:[10,23],region:'Starfall',boss:{name:'The Nullweaver',emoji:'🕷️',copy:'The final trial calls for the complete Chi Roll family. Restore the sanctuary by joining every branch into your own creative flow.'}}
+};
+
+Object.assign(nodes,{
+  h50turns:{id:'h50turns',title:'Superman Turns',realm:'horizontal',tier:'Novice',needs:['h50'],skills:['h50turns'],region:'Verdant Grove'},
+  h50bridges:{id:'h50bridges',title:'Bridges',realm:'horizontal',tier:'Novice',needs:['h50'],skills:['h50bridges'],region:'Verdant Grove'},
+  h51minimal:{id:'h51minimal',title:'2-Armed Minimal Steve',realm:'horizontal',tier:'Novice',needs:['h51'],skills:['h51minimal'],region:'Frostfall Peaks'},
+  h51chest:{id:'h51chest',title:'2-Armed Chest Roll',realm:'horizontal',tier:'Novice',needs:['h51'],skills:['h51chest'],region:'Frostfall Peaks'},
+  h52duckout:{id:'h52duckout',title:'Duckout / Minimal Steve',realm:'horizontal',tier:'Competent',needs:['h52'],skills:['h52duckout'],region:'Frostfall Peaks'},
+  h52chest:{id:'h52chest',title:'Chest Roll / Minimal Chest Steve',realm:'horizontal',tier:'Competent',needs:['h52'],skills:['h52chest'],region:'Frostfall Peaks'},
+  h53combover:{id:'h53combover',title:'Combover',realm:'horizontal',tier:'Competent',needs:['h53'],skills:['h53combover'],region:'Frostfall Peaks'},
+  h53handspins:{id:'h53handspins',title:'Hand Spins',realm:'horizontal',tier:'Competent',needs:['h53'],skills:['h53handspins'],region:'Frostfall Peaks'},
+  h56shoulderEntry:{id:'h56shoulderEntry',title:'Body-Entry Elbow Pivots',realm:'horizontal',tier:'Competent',needs:['h56'],skills:['h56shoulderEntry'],region:'Frostfall Peaks'},
+  h56shoulders:{id:'h56shoulders',title:'Shoulder Pivots',realm:'horizontal',tier:'Competent',needs:['h56'],skills:['h56shoulders'],region:'Frostfall Peaks'},
+  h57superSpin:{id:'h57superSpin',title:'SuperSpin & Antiturn',realm:'horizontal',tier:'Proficient',needs:['h57'],skills:['h57superSpin'],region:'Emberforge'},
+  h58back:{id:'h58back',title:'Back Pivots',realm:'horizontal',tier:'Proficient',needs:['h58'],skills:['h58back'],region:'Stormveil'},
+  h58chest:{id:'h58chest',title:'Chest Pivots',realm:'horizontal',tier:'Proficient',needs:['h58'],skills:['h58chest'],region:'Stormveil'},
+  h62one:{id:'h62one',title:'One-Handed Rewinds',realm:'horizontal',tier:'Competent',needs:['h62'],skills:['h62one'],region:'Emberforge'},
+  h62two:{id:'h62two',title:'Two-Handed Rewinds',realm:'horizontal',tier:'Competent',needs:['h62'],skills:['h62two'],region:'Emberforge'},
+  h60combine:{id:'h60combine',title:'Combining Takeouts & Place-ons',realm:'horizontal',tier:'Proficient',needs:['h60'],skills:['h60combine'],region:'Stormveil'},
+  h69upper:{id:'h69upper',title:'Upper Arm Propellors',realm:'horizontal',tier:'Competent',needs:['h69'],skills:['h69upper'],region:'Stormveil'},
+  h69prayers:{id:'h69prayers',title:'Prayer Rolls',realm:'horizontal',tier:'Competent',needs:['h69'],skills:['h69prayers'],region:'Stormveil'},
+  h64forearms:{id:'h64forearms',title:'Forearm Stepping',realm:'horizontal',tier:'Proficient',needs:['h64'],skills:['h64forearms'],region:'Starfall'},
+  h64upper:{id:'h64upper',title:'Upper-Arm Stepping',realm:'horizontal',tier:'Proficient',needs:['h64'],skills:['h64upper'],region:'Starfall'},
+  h64throat:{id:'h64throat',title:'Throatside Stepping',realm:'horizontal',tier:'Proficient',needs:['h64'],skills:['h64throat'],region:'Starfall'},
+  h70front:{id:'h70front',title:'Frontside Matrix',realm:'horizontal',tier:'Proficient',needs:['h70'],skills:['h70front'],region:'Starfall'},
+  h70back:{id:'h70back',title:'Backside Matrix',realm:'horizontal',tier:'Proficient',needs:['h70'],skills:['h70back'],region:'Starfall'},
+  h55:{id:'h55',title:'Pirouettes',realm:'horizontal',tier:'Proficient',needs:['h54'],skills:['h55'],region:'Stormveil'},
+  h72:{id:'h72',title:'Matrix Variations',realm:'horizontal',tier:'Expert',needs:['h71'],skills:['h72'],region:'Starfall'},
+  h65:{id:'h65',title:'Horizontal & Stepping Tech',realm:'horizontal',tier:'Expert',needs:['h64forearms','h64upper','h64throat','h71'],skills:['h65'],region:'Starfall'},
+  h67:{id:'h67',title:'Roll Everywhere',realm:'horizontal',tier:'Expert',needs:['h65'],skills:['h67'],region:'Starfall'},
+
+  c4eccentric:{id:'c4eccentric',title:'Eccentric Chi Rolls',realm:'chi',tier:'Competent',needs:['c4'],skills:['c4eccentric'],region:'Frostfall Peaks'},
+  c4pivots:{id:'c4pivots',title:'Hand & Elbow Pivot Variations',realm:'chi',tier:'Competent',needs:['c4'],skills:['c4pivots'],region:'Frostfall Peaks'},
+  c4bridges:{id:'c4bridges',title:'Chi Roll Bridges',realm:'chi',tier:'Competent',needs:['c4'],skills:['c4bridges'],region:'Frostfall Peaks'},
+  c4timing:{id:'c4timing',title:'Chi Roll Timing',realm:'chi',tier:'Competent',needs:['c4'],skills:['c4timing'],region:'Frostfall Peaks'},
+  c4darkside:{id:'c4darkside',title:'Darkside Chi Rolls',realm:'chi',tier:'Competent',needs:['c4'],skills:['c4darkside'],region:'Frostfall Peaks'},
+  c11box:{id:'c11box',title:'Box Chi Rolls',realm:'chi',tier:'Proficient',needs:['c11'],skills:['c11box'],region:'Emberforge'},
+  c13fountains:{id:'c13fountains',title:'Fountains',realm:'chi',tier:'Proficient',needs:['c13'],skills:['c13fountains'],region:'Stormveil'},
+  c13windmills:{id:'c13windmills',title:'Windmills',realm:'chi',tier:'Proficient',needs:['c13'],skills:['c13windmills'],region:'Stormveil'},
+  c15variations:{id:'c15variations',title:'Vi-Chi Variations',realm:'chi',tier:'Proficient',needs:['c15'],skills:['c15variations'],region:'Stormveil'},
+  c16sweeps:{id:'c16sweeps',title:'T-Roll Sweeps',realm:'chi',tier:'Competent',needs:['c16'],skills:['c16sweeps'],region:'Verdant Grove'},
+  c17twistees:{id:'c17twistees',title:'Twistees, Weaves & Corkscrews',realm:'chi',tier:'Proficient',needs:['c17'],skills:['c17twistees'],region:'Stormveil'},
+  c20awayCW:{id:'c20awayCW',title:'Rolling Away · Clockwise',realm:'chi',tier:'Proficient',needs:['c20'],skills:['c20awayCW'],region:'Stormveil'},
+  c20awayCCW:{id:'c20awayCCW',title:'Rolling Away · Counter-Clockwise',realm:'chi',tier:'Proficient',needs:['c20'],skills:['c20awayCCW'],region:'Stormveil'},
+  c20towardsCW:{id:'c20towardsCW',title:'Rolling Towards · Clockwise',realm:'chi',tier:'Proficient',needs:['c20'],skills:['c20towardsCW'],region:'Stormveil'},
+  c20towardsCCW:{id:'c20towardsCCW',title:'Rolling Towards · Counter-Clockwise',realm:'chi',tier:'Proficient',needs:['c20'],skills:['c20towardsCCW'],region:'Stormveil'},
+  c23:{id:'c23',title:'Pressure Transitions & Translations',realm:'chi',tier:'Proficient',needs:['c18','c16'],skills:['c23'],region:'Emberforge'},
+  c24:{id:'c24',title:'Vertical Pressure Chi Rolls',realm:'chi',tier:'Proficient',needs:['c23'],skills:['c24'],region:'Stormveil'},
+  c25:{id:'c25',title:'Pressure Roll Turning',realm:'chi',tier:'Proficient',needs:['c18'],skills:['c25'],region:'Stormveil'},
+  c26:{id:'c26',title:'Pressure Roll Plane Changing',realm:'chi',tier:'Expert',needs:['c25'],skills:['c26'],region:'Stormveil'},
+  c27:{id:'c27',title:'Inside Chi Rolls',realm:'chi',tier:'Expert',needs:['c26'],skills:['c27'],region:'Starfall'},
+  c28:{id:'c28',title:'Inside Chi Turning & Plane Changing',realm:'chi',tier:'Expert',needs:['c27'],skills:['c28'],region:'Starfall'},
+
+  vAmbi:{id:'vAmbi',title:'Be Ambidextrous',realm:'vertical',tier:'Novice',needs:[],skills:['vAmbi'],region:'Verdant Grove'},
+  vTracing:{id:'vTracing',title:'Tracing · Body & Arm Contact',realm:'vertical',tier:'Novice',needs:['vAmbi'],skills:['vTracing'],region:'Verdant Grove'},
+  vThrowsTaps:{id:'vThrowsTaps',title:'Throws · Taps',realm:'vertical',tier:'Novice',needs:['vTracing'],skills:['vThrowsTaps'],region:'Frostfall Peaks'},
+  vThrowsSpins:{id:'vThrowsSpins',title:'Throws · Spins',realm:'vertical',tier:'Competent',needs:['vThrowsTaps'],skills:['vThrowsSpins'],region:'Frostfall Peaks'},
+  vHeadRolls:{id:'vHeadRolls',title:'Head Rolls',realm:'vertical',tier:'Competent',needs:['vTracing'],skills:['vHeadRolls'],region:'Frostfall Peaks'},
+  vBackHead:{id:'vBackHead',title:'Back of Head',realm:'vertical',tier:'Competent',needs:['vHeadRolls'],skills:['vBackHead'],region:'Frostfall Peaks'},
+  vBrow:{id:'vBrow',title:'Brow',realm:'vertical',tier:'Competent',needs:['vHeadRolls'],skills:['vBrow'],region:'Frostfall Peaks'},
+  vHeadContinuous:{id:'vHeadContinuous',title:'Continuous Head Roll',realm:'vertical',tier:'Proficient',needs:['vBackHead','vBrow'],skills:['vHeadContinuous'],region:'Emberforge'},
+  vHeadUpAround:{id:'vHeadUpAround',title:'Up & Around',realm:'vertical',tier:'Competent',needs:['vHeadRolls'],skills:['vHeadUpAround'],region:'Frostfall Peaks'},
+  vHeadEntryExit:{id:'vHeadEntryExit',title:'Front / Back Entrance & Exit',realm:'vertical',tier:'Proficient',needs:['vHeadRolls'],skills:['vHeadEntryExit'],region:'Emberforge'},
+  vHeadCombined:{id:'vHeadCombined',title:'Combined Head Rolls',realm:'vertical',tier:'Expert',needs:['vHeadContinuous','vHeadUpAround','vHeadEntryExit'],skills:['vHeadCombined'],region:'Stormveil'},
+  vVerticalFoundations:{id:'vVerticalFoundations',title:'Vertical Foundations',realm:'vertical',tier:'Novice',needs:['vAmbi'],skills:['vVerticalFoundations'],region:'Verdant Grove'},
+  vHelix:{id:'vHelix',title:'Helix Shoulder Paths',realm:'vertical',tier:'Competent',needs:['vVerticalFoundations'],skills:['vHelix'],region:'Frostfall Peaks'},
+  vHandShoulder:{id:'vHandShoulder',title:'Hand to Shoulder Paths',realm:'vertical',tier:'Competent',needs:['vVerticalFoundations'],skills:['vHandShoulder'],region:'Frostfall Peaks'},
+  vShoulderHand:{id:'vShoulderHand',title:'Shoulder to Hand Paths',realm:'vertical',tier:'Competent',needs:['vVerticalFoundations'],skills:['vShoulderHand'],region:'Frostfall Peaks'},
+  vCounterHandShoulder:{id:'vCounterHandShoulder',title:'Counter-Roll Hand to Shoulder',realm:'vertical',tier:'Proficient',needs:['vHandShoulder'],skills:['vCounterHandShoulder'],region:'Emberforge'},
+  vCounterShoulderHand:{id:'vCounterShoulderHand',title:'Counter-Roll Shoulder to Hand',realm:'vertical',tier:'Proficient',needs:['vShoulderHand'],skills:['vCounterShoulderHand'],region:'Emberforge'},
+  vDragonWingsMoving:{id:'vDragonWingsMoving',title:'Dragon Wings · Moving Arm',realm:'vertical',tier:'Competent',needs:['vHandShoulder'],skills:['vDragonWingsMoving'],region:'Frostfall Peaks'},
+  vDragonWingsFront:{id:'vDragonWingsFront',title:'Dragon Wings · Frontside',realm:'vertical',tier:'Competent',needs:['vShoulderHand'],skills:['vDragonWingsFront'],region:'Frostfall Peaks'},
+  vDragonWingsBack:{id:'vDragonWingsBack',title:'Dragon Wings · Backside',realm:'vertical',tier:'Competent',needs:['vShoulderHand'],skills:['vDragonWingsBack'],region:'Frostfall Peaks'},
+  vCombiningWings:{id:'vCombiningWings',title:'Combining Dragon Wings',realm:'vertical',tier:'Proficient',needs:['vDragonWingsMoving','vDragonWingsFront','vDragonWingsBack'],skills:['vCombiningWings'],region:'Emberforge'},
+  vRetroWings:{id:'vRetroWings',title:'Retro Wings',realm:'vertical',tier:'Proficient',needs:['vThrowsSpins'],skills:['vRetroWings'],region:'Emberforge'},
+  vDemonWings:{id:'vDemonWings',title:'Demon Wings',realm:'vertical',tier:'Proficient',needs:['vDragonWingsFront','vDragonWingsBack'],skills:['vDemonWings'],region:'Emberforge'},
+  vHalos:{id:'vHalos',title:'Halos',realm:'vertical',tier:'Competent',needs:['vVerticalFoundations'],skills:['vHalos'],region:'Frostfall Peaks'},
+  vAngelRoll:{id:'vAngelRoll',title:'Angel Roll',realm:'vertical',tier:'Proficient',needs:['vHalos'],skills:['vAngelRoll'],region:'Emberforge'},
+  vAntiHalo:{id:'vAntiHalo',title:'Anti Halo',realm:'vertical',tier:'Proficient',needs:['vHalos'],skills:['vAntiHalo'],region:'Emberforge'},
+  vDevilsRoll:{id:'vDevilsRoll',title:'Devil’s Roll',realm:'vertical',tier:'Expert',needs:['vAntiHalo'],skills:['vDevilsRoll'],region:'Stormveil'},
+  vFishTails:{id:'vFishTails',title:'Rolling Fishtails',realm:'vertical',tier:'Proficient',needs:['vVerticalFoundations'],skills:['vFishTails'],region:'Emberforge'},
+  vAdvancedVertical:{id:'vAdvancedVertical',title:'Advanced Vertical Rolls',realm:'vertical',tier:'Expert',needs:['vCombiningWings','vAngelRoll','vFishTails'],skills:['vAdvancedVertical'],region:'Starfall'},
+  vPendulums:{id:'vPendulums',title:'Pendulums, Stalls & Rocking',realm:'vertical',tier:'Novice',needs:['vAmbi'],skills:['vPendulums'],region:'Verdant Grove'},
+  vSimplePendulums:{id:'vSimplePendulums',title:'Simple Pendulums & Stalls',realm:'vertical',tier:'Novice',needs:['vPendulums'],skills:['vSimplePendulums'],region:'Verdant Grove'},
+  vRockShoulderHand:{id:'vRockShoulderHand',title:'Rocking · Shoulder to Hand',realm:'vertical',tier:'Competent',needs:['vSimplePendulums'],skills:['vRockShoulderHand'],region:'Frostfall Peaks'},
+  vRockHandShoulder:{id:'vRockHandShoulder',title:'Rocking · Hand to Shoulder',realm:'vertical',tier:'Competent',needs:['vSimplePendulums'],skills:['vRockHandShoulder'],region:'Frostfall Peaks'},
+  vStallPositions:{id:'vStallPositions',title:'Stall Positions & Planes',realm:'vertical',tier:'Competent',needs:['vSimplePendulums'],skills:['vStallPositions'],region:'Frostfall Peaks'},
+  vIsolatedStalls:{id:'vIsolatedStalls',title:'One-Handed Isolated Stalls',realm:'vertical',tier:'Competent',needs:['vStallPositions'],skills:['vIsolatedStalls'],region:'Frostfall Peaks'},
+  vTranslationStalls:{id:'vTranslationStalls',title:'Translation Stalls',realm:'vertical',tier:'Proficient',needs:['vRockShoulderHand','vRockHandShoulder'],skills:['vTranslationStalls'],region:'Emberforge'},
+  vFloats:{id:'vFloats',title:'Floats',realm:'vertical',tier:'Proficient',needs:['vIsolatedStalls'],skills:['vFloats'],region:'Emberforge'},
+  vAntiSpinStalls:{id:'vAntiSpinStalls',title:'Antispin / Isolation Stalls',realm:'vertical',tier:'Proficient',needs:['vStallPositions'],skills:['vAntiSpinStalls'],region:'Emberforge'},
+  vFloatingTranslations:{id:'vFloatingTranslations',title:'Floating Translations',realm:'vertical',tier:'Proficient',needs:['vTranslationStalls','vFloats'],skills:['vFloatingTranslations'],region:'Stormveil'},
+  vHorizontalTransitions:{id:'vHorizontalTransitions',title:'Horizontal Transitions',realm:'vertical',tier:'Expert',needs:['vFloatingTranslations'],skills:['vHorizontalTransitions'],region:'Starfall'},
+  vTipping:{id:'vTipping',title:'Tipping',realm:'vertical',tier:'Competent',needs:['vSimplePendulums'],skills:['vTipping'],region:'Frostfall Peaks'},
+  vRockingAngel:{id:'vRockingAngel',title:'Rocking Angel',realm:'vertical',tier:'Proficient',needs:['vRockShoulderHand','vRockHandShoulder'],skills:['vRockingAngel'],region:'Emberforge'},
+  vPartner:{id:'vPartner',title:'Partner Dragonstaff',realm:'vertical',tier:'Novice',needs:['vAmbi'],skills:['vPartner'],region:'Verdant Grove'},
+  vTRollSame:{id:'vTRollSame',title:'Partner T-Roll · Same Time',realm:'vertical',tier:'Competent',needs:['vPartner'],skills:['vTRollSame'],region:'Frostfall Peaks'},
+  vTRollSplit:{id:'vTRollSplit',title:'Partner T-Roll · Split Time',realm:'vertical',tier:'Competent',needs:['vPartner'],skills:['vTRollSplit'],region:'Frostfall Peaks'},
+  vPartnerTRolls:{id:'vPartnerTRolls',title:'Partner T-Rolls',realm:'vertical',tier:'Proficient',needs:['vTRollSame','vTRollSplit'],skills:['vPartnerTRolls'],region:'Emberforge'},
+  vPartnerChi:{id:'vPartnerChi',title:'Partner Chi Rolls',realm:'vertical',tier:'Competent',needs:['vPartner'],skills:['vPartnerChi'],region:'Frostfall Peaks'},
+  vPartnerBridges:{id:'vPartnerBridges',title:'Partner Bridges',realm:'vertical',tier:'Competent',needs:['vPartner'],skills:['vPartnerBridges'],region:'Frostfall Peaks'},
+  vPartnerTakeouts:{id:'vPartnerTakeouts',title:'Partner Takeouts / Place-ons',realm:'vertical',tier:'Competent',needs:['vPartner'],skills:['vPartnerTakeouts'],region:'Frostfall Peaks'},
+  vChiTrans:{id:'vChiTrans',title:'Chi Transition Foundations',realm:'vertical',tier:'Proficient',needs:['vPartnerChi','vPartnerBridges','vPartnerTakeouts'],skills:['vChiTrans'],region:'Emberforge'},
+  vFreeMovement:{id:'vFreeMovement',title:'Free Movement While Maintaining Roll',realm:'vertical',tier:'Expert',needs:['vPartnerTRolls','vChiTrans'],skills:['vFreeMovement'],region:'Starfall'}
+});
+
+
+// Video-led sublevels: one node per distinct technique; multiple camera/direction
+// demonstrations remain grouped inside that node.
+Object.assign(nodes,{
+  h50handpass:{id:'h50handpass',title:'Hand Pass',realm:'horizontal',tier:'Novice',needs:['h50'],skills:['h50handpass'],region:'Verdant Grove'},
+  h50throw:{id:'h50throw',title:'Horizontal Throw',realm:'horizontal',tier:'Novice',needs:['h50'],skills:['h50throw'],region:'Verdant Grove'},
+  h62body:{id:'h62body',title:'Body & Arm Traps / Rewinds',realm:'horizontal',tier:'Competent',needs:['h62'],skills:['h62body'],region:'Emberforge'},
+  h60takeouts:{id:'h60takeouts',title:'Takeouts',realm:'horizontal',tier:'Proficient',needs:['h60'],skills:['h60takeouts'],region:'Stormveil'},
+  h60placeons:{id:'h60placeons',title:'Place-ons',realm:'horizontal',tier:'Proficient',needs:['h60'],skills:['h60placeons'],region:'Stormveil'},
+  h59chest:{id:'h59chest',title:'Chest Spins',realm:'horizontal',tier:'Proficient',needs:['h58chest'],skills:['h59chest'],region:'Stormveil'},
+
+  c1palmsup:{id:'c1palmsup',title:'One-Sided · Palms Up',realm:'chi',tier:'Novice',needs:['c1'],skills:['c1palmsup'],region:'Verdant Grove'},
+  c1darkside:{id:'c1darkside',title:'One-Sided · Darkside',realm:'chi',tier:'Competent',needs:['c1'],skills:['c1darkside'],region:'Frostfall Peaks'},
+  c2palmsup:{id:'c2palmsup',title:'Same-Time · Palms Up',realm:'chi',tier:'Novice',needs:['c2'],skills:['c2palmsup'],region:'Verdant Grove'},
+  c3palmsup:{id:'c3palmsup',title:'Split-Time · Palms Up',realm:'chi',tier:'Novice',needs:['c3'],skills:['c3palmsup'],region:'Verdant Grove'},
+  c3variations:{id:'c3variations',title:'Split-Time Variations',realm:'chi',tier:'Novice',needs:['c3'],skills:['c3variations'],region:'Verdant Grove'},
+  c6pressed:{id:'c6pressed',title:'Extra Half Spins · Pressed',realm:'chi',tier:'Competent',needs:['c6'],skills:['c6pressed'],region:'Emberforge'},
+  c6pivots:{id:'c6pivots',title:'Extra Half Spins · Pivots',realm:'chi',tier:'Competent',needs:['c6'],skills:['c6pivots'],region:'Emberforge'},
+  c6full:{id:'c6full',title:'Extra Full Spins',realm:'chi',tier:'Competent',needs:['c6'],skills:['c6full'],region:'Emberforge'},
+  c7bridges:{id:'c7bridges',title:'Turning with Bridges',realm:'chi',tier:'Competent',needs:['c7'],skills:['c7bridges'],region:'Emberforge'},
+  c8left:{id:'c8left',title:'Anti-Spin · Left Side',realm:'chi',tier:'Proficient',needs:['c8'],skills:['c8left'],region:'Emberforge'},
+  c10vertical:{id:'c10vertical',title:'Vertical Chi Rewinds',realm:'chi',tier:'Competent',needs:['c10'],skills:['c10vertical'],region:'Frostfall Peaks'},
+  c11plane:{id:'c11plane',title:'Plane Changing · Traps & Locks',realm:'chi',tier:'Proficient',needs:['c11'],skills:['c11plane'],region:'Emberforge'},
+  c13low:{id:'c13low',title:'Low Chi Weaves',realm:'chi',tier:'Proficient',needs:['c13'],skills:['c13low'],region:'Stormveil'},
+  c16split:{id:'c16split',title:'T-Rolls · Split Time',realm:'chi',tier:'Competent',needs:['c16'],skills:['c16split'],region:'Verdant Grove'},
+  c16moving:{id:'c16moving',title:'T-Rolls · Moving & Turning',realm:'chi',tier:'Competent',needs:['c16'],skills:['c16moving'],region:'Frostfall Peaks'}
+});
+
+pages.h59chest={code:'59.0 · branch',name:'Chest Spins',tier:'Proficient',url:'https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees/horizontal-skill-tree',desc:'The supplied Advanced Horizontal diagram places Chest Spins beneath Chest Pivots. No direct matching video ID is exposed in the linked lesson-page index yet.',prereq:'Prerequisite: Chest Pivots.',videos:[]};
+
+// Source tree node not previously given its own clickable level.
+pages.hMaster={code:'MASTER',name:'Master Horizontal Rolling',tier:'Expert',url:H_TREE,desc:'The final synthesis of the supplied advanced Horizontal tree: combine pivots, continuous rolling, plane changes, stepping and matrix work into your own flow.',prereq:'Prerequisites: horizontal expert branches and the final matrix/stepping pathways.',videos:[]};
+
+// A source homepage introduction is promoted into a shared Start Here node. This is an extra orientation lesson, not a move from any one skill-tree branch.
+pages.orientation={code:'START',name:'Skill-Tree Orientation',tier:'Novice',url:'https://www.masterflowarts.com/dragonstaff/dragonstaff-skill-trees',desc:'Start with the creator’s skill-tree overview, then choose the realm you want to train. The supplied trees define the skill prerequisites; this short orientation explains the learning journey.',prereq:'Prerequisite: none. Complete this before entering any realm.',videos:[['Skill-tree introduction / overview','roERGpoNPIg']]};
+
+// Shared tutorial node: visible in each realm so every path starts with orientation.
+nodes.orientation={id:'orientation',title:'Start Here · Skill-Tree Orientation',realm:'shared',tier:'Novice',needs:[],skills:['orientation'],region:'Aetheria Gate'};
+nodes.h50.needs=['orientation']; nodes.c1.needs=['orientation']; nodes.c16.needs=['orientation']; nodes.vAmbi.needs=['orientation'];
+
+const maps={
+  horizontal:['orientation','h50','h50turns','h50bridges','h50handpass','h50throw','c1','c2','c3','h51','h51minimal','h51chest','h52','h52duckout','h52chest','h53','h53combover','h53handspins','h54','h55','h56','h56shoulderEntry','h56shoulders','h57','h57superSpin','h66','h62','h62body','h62one','h62two','h68','h69','h69upper','h69prayers','h58','h58back','h58chest','h59','h59chest','h60','h60takeouts','h60placeons','h60combine','h61','h63','h64','h64forearms','h64upper','h64throat','h70','h70front','h70back','h71','h72','h65','h67','hExpert'],
+  chi:['orientation','c1','c1palmsup','c1darkside','c2','c2palmsup','c3','c3palmsup','c3variations','c4','c4eccentric','c4pivots','c4bridges','c4timing','c4darkside','c5','c6','c6pressed','c6pivots','c6full','c7','c7bridges','c8','c8left','c9','c10','c10vertical','c11','c11plane','c11box','c12','c13','c13low','c13fountains','c13windmills','c14','c20','c20awayCW','c20awayCCW','c20towardsCW','c20towardsCCW','c15','c15variations','c16','c16split','c16moving','c16sweeps','c17','c17twistees','c18','c23','c24','c25','c26','c27','c28','c19'],
+  vertical:['orientation','vAmbi','vTracing','vThrowsTaps','vThrowsSpins','vHeadRolls','vBackHead','vBrow','vHeadContinuous','vHeadUpAround','vHeadEntryExit','vHeadCombined','vVerticalFoundations','vHelix','vHandShoulder','vShoulderHand','vCounterHandShoulder','vCounterShoulderHand','vDragonWingsMoving','vDragonWingsFront','vDragonWingsBack','vCombiningWings','vRetroWings','vDemonWings','vHalos','vAngelRoll','vAntiHalo','vDevilsRoll','vFishTails','vAdvancedVertical','vPendulums','vSimplePendulums','vRockShoulderHand','vRockHandShoulder','vStallPositions','vIsolatedStalls','vTranslationStalls','vFloats','vAntiSpinStalls','vFloatingTranslations','vHorizontalTransitions','vTipping','vRockingAngel','vPartner','vTRollSame','vTRollSplit','vPartnerTRolls','vPartnerChi','vPartnerBridges','vPartnerTakeouts','vChiTrans','vFreeMovement']
+};
+let currentPositions={};
+function layoutRealm(realm){
+  const ids=maps[realm]||[]; const set=new Set(ids); const depth={};
+  function getDepth(id,visiting=new Set()){
+    if(depth[id]!==undefined)return depth[id];
+    if(visiting.has(id))return 0;
+    visiting.add(id);
+    const n=nodes[id]; const deps=(n?.needs||[]).filter(x=>set.has(x));
+    const d=deps.length?Math.max(...deps.map(x=>getDepth(x,visiting)))+1:0;
+    depth[id]=d; return d;
+  }
+  ids.forEach(id=>getDepth(id));
+  const maxDepth=Math.max(1,...Object.values(depth)); const groups={};
+  ids.forEach(id=>(groups[depth[id]]??=[]).push(id));
+  const pos={};
+  Object.entries(groups).forEach(([d,group])=>{
+    group.forEach((id,i)=>{
+      const x=7+(Number(d)/maxDepth)*86;
+      const y=group.length===1?50:8+(i+1)/(group.length+1)*84;
+      pos[id]=[x,y];
+    });
+  });
+  return pos;
+}
+function nodePosition(id){return currentPositions[id]||nodes[id]?.pos||[50,50]}
+const state={realm:'horizontal',doneNodes:new Set(),doneSteps:new Set(),xp:0,node:null,queue:[],queueIndex:0,nextNode:null,introTimer:null,heroId:'wanderer',dragonId:'ember',playerName:'The Wanderer',hasChosenCharacter:false,activeSlot:null};
+const $=id=>document.getElementById(id);
+const AUTO_SAVE_KEY='aetheria-flow-save-v3';
+const SAVE_SLOTS_KEY='aetheria-flow-slots-v1';
+function snapshotSave(){return {format:'aetheria-save',version:1,realm:state.realm,doneNodes:[...state.doneNodes],doneSteps:[...state.doneSteps],xp:state.xp,heroId:state.heroId,dragonId:state.dragonId,playerName:state.playerName,hasChosenCharacter:state.hasChosenCharacter,activeSlot:state.activeSlot,updatedAt:new Date().toISOString()}}
+function readSlots(){try{const a=JSON.parse(localStorage.getItem(SAVE_SLOTS_KEY)||'[]');return Array.from({length:3},(_,i)=>a[i]||null)}catch(e){return [null,null,null]}}
+function writeSlots(slots){localStorage.setItem(SAVE_SLOTS_KEY,JSON.stringify(slots))}
+function applySaveData(raw){if(!raw||typeof raw!=='object')throw new Error('This does not look like an Aetheria save.');state.realm=['chi','vertical'].includes(raw.realm)?raw.realm:'horizontal';state.doneNodes=new Set(Array.isArray(raw.doneNodes)?raw.doneNodes:[]);state.doneSteps=new Set(Array.isArray(raw.doneSteps)?raw.doneSteps:[]);state.xp=Number(raw.xp)||0;state.heroId=HEROES[raw.heroId]?raw.heroId:'wanderer';state.dragonId=DRAGONS[raw.dragonId]?raw.dragonId:'ember';state.playerName=String(raw.playerName||HEROES[state.heroId].name).slice(0,24);state.hasChosenCharacter=Boolean(raw.hasChosenCharacter||raw.heroId);state.activeSlot=Number.isInteger(raw.activeSlot)?raw.activeSlot:null;setRealm(state.realm);applyCharacterAppearance();saveProgress()}
+function loadProgress(){try{let raw=JSON.parse(localStorage.getItem(AUTO_SAVE_KEY)||'null');if(!raw)raw=JSON.parse(localStorage.getItem('aetheria-flow-save-v2')||'{}');if(raw&&Object.keys(raw).length){state.realm=['chi','vertical'].includes(raw.realm)?raw.realm:'horizontal';state.doneNodes=new Set(raw.doneNodes||[]);state.doneSteps=new Set(raw.doneSteps||[]);state.xp=Number(raw.xp)||0;state.heroId=HEROES[raw.heroId]?raw.heroId:'wanderer';state.dragonId=DRAGONS[raw.dragonId]?raw.dragonId:'ember';state.playerName=String(raw.playerName||HEROES[state.heroId].name).slice(0,24);state.hasChosenCharacter=Boolean(raw.hasChosenCharacter||raw.heroId);state.activeSlot=Number.isInteger(raw.activeSlot)?raw.activeSlot:null;}}catch(e){console.warn('Could not load local Aetheria save',e)}}
+function saveProgress(){try{localStorage.setItem(AUTO_SAVE_KEY,JSON.stringify(snapshotSave()));if(Number.isInteger(state.activeSlot)){const slots=readSlots();const old=slots[state.activeSlot]||{};slots[state.activeSlot]={...snapshotSave(),slotName:old.slotName||'Adventure '+(state.activeSlot+1)};writeSlots(slots)}}catch(e){console.warn('Autosave unavailable in this browser context',e);const status=$('saveStatus');if(status)status.textContent='Browser storage is unavailable here. Export a save file to keep progress.'}updateHUD()}
+function safeText(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function renderSaveSlots(){const wrap=$('saveSlots'),slots=readSlots();wrap.innerHTML='';slots.forEach((slot,i)=>{const card=document.createElement('div');card.className='save-slot';const name=slot?.slotName||('Adventure '+(i+1));const meta=slot?`${slot.xp||0} XP · ${(slot.doneNodes||[]).length} nodes mastered<br>${slot.playerName||'Adventurer'} · ${slot.updatedAt?new Date(slot.updatedAt).toLocaleString():''}`:'Empty slot · Save your current adventure here.';card.innerHTML=`<h3>Save Slot ${i+1}</h3><input class="slot-name" id="slotName${i}" maxlength="24" value="${safeText(name)}" aria-label="Save slot ${i+1} name"><div class="slot-meta">${meta}</div><div class="slot-buttons"><button class="save-here" type="button" data-save-slot="${i}">Save here</button>${slot?`<button type="button" data-load-slot="${i}">Load</button><button type="button" data-delete-slot="${i}">Delete</button>`:''}</div>`;wrap.appendChild(card)});wrap.querySelectorAll('[data-save-slot]').forEach(b=>b.addEventListener('click',()=>saveToSlot(Number(b.dataset.saveSlot))));wrap.querySelectorAll('[data-load-slot]').forEach(b=>b.addEventListener('click',()=>loadSaveSlot(Number(b.dataset.loadSlot))));wrap.querySelectorAll('[data-delete-slot]').forEach(b=>b.addEventListener('click',()=>deleteSaveSlot(Number(b.dataset.deleteSlot))))}
+function openSaveManager(){renderSaveSlots();$('saveStatus').textContent='Autosave is on for this browser. Save slots and exports are stored locally.';$('saveBackdrop').classList.remove('hidden')}
+function closeSaveManager(){$('saveBackdrop').classList.add('hidden')}
+function saveToSlot(i){const slots=readSlots();const name=$('slotName'+i)?.value.trim()||'Adventure '+(i+1);state.activeSlot=i;const data={...snapshotSave(),activeSlot:i,slotName:name};slots[i]=data;try{writeSlots(slots);localStorage.setItem(AUTO_SAVE_KEY,JSON.stringify(data));$('saveStatus').textContent='Saved “'+name+'” successfully.';renderSaveSlots();toast('Game saved to Slot '+(i+1))}catch(e){$('saveStatus').textContent='Could not save in this browser. Use Export save file.'}}
+function loadSaveSlot(i){const slot=readSlots()[i];if(!slot)return;try{slot.activeSlot=i;applySaveData(slot);$('saveStatus').textContent='Loaded “'+(slot.slotName||'Adventure '+(i+1))+'”.';renderMap();renderSaveSlots();toast('Adventure loaded')}catch(e){$('saveStatus').textContent='This save slot could not be loaded.'}}
+function deleteSaveSlot(i){const slots=readSlots();slots[i]=null;writeSlots(slots);if(state.activeSlot===i)state.activeSlot=null;saveProgress();renderSaveSlots();$('saveStatus').textContent='Save Slot '+(i+1)+' deleted.'}
+function exportSaveFile(){const data={...snapshotSave(),slotName:'Exported adventure'};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aetheria-save-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$('saveStatus').textContent='Save file exported. Keep it somewhere safe.'}
+function importSaveFile(file){if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(String(reader.result||'{}'));applySaveData(data);$('saveStatus').textContent='Save imported. Your adventure has been restored.';renderSaveSlots();renderMap();toast('Save imported')}catch(e){$('saveStatus').textContent='Could not import that file: '+e.message}};reader.readAsText(file)}
+function updateHUD(){const all=Object.keys(nodes).length;const pct=Math.round(state.doneNodes.size/all*100);$('xpText').textContent=state.xp+' XP';$('progressText').textContent=pct+'%';}
+
+const HEROES={
+  wanderer:{name:'The Wanderer',role:'Flowfinder · Balanced adventurer',desc:'A curious apprentice who follows the old dragon paths.',symbol:'🧙',palette:{hood:'linear-gradient(145deg,#397b83,#19364c)',body:'linear-gradient(90deg,#376b76,#132b42)',cape:'linear-gradient(90deg,#295c65,#0e2637)'}},
+  emberguard:{name:'The Emberguard',role:'Flame keeper · Bold protector',desc:'A fearless guardian with a spark for the fiery arts.',symbol:'🧝‍♀️',palette:{hood:'linear-gradient(145deg,#b65b3a,#512b2e)',body:'linear-gradient(90deg,#8d4c38,#351f2b)',cape:'linear-gradient(90deg,#71362f,#291b2d)'}},
+  moonweaver:{name:'The Moonweaver',role:'Mystic · Precision specialist',desc:'A patient mystic who studies rhythm, planes, and flow.',symbol:'🧝',palette:{hood:'linear-gradient(145deg,#6a61aa,#25315d)',body:'linear-gradient(90deg,#4c4e91,#18254b)',cape:'linear-gradient(90deg,#393f82,#111b3c)'}}
+};
+const DRAGONS={ember:{name:'Ember',emoji:'🐉',desc:'A bright-hearted teal dragon'},frost:{name:'Frostwing',emoji:'🐲',desc:'A calm, crystal-blue companion'},astral:{name:'Starflare',emoji:'🐉',desc:'A curious dragon of the night sky'}};
+let pickedHero='wanderer',pickedDragon='ember';
+function heroIllustration(id){const p={wanderer:['#54d9d0','#184d62','#f5d58d'],emberguard:['#ff9b55','#78343d','#ffd17a'],moonweaver:['#bba5ff','#343b79','#d8d8ff']}[id]||['#54d9d0','#184d62','#f5d58d'];return `<svg viewBox="0 0 180 210" aria-hidden="true"><defs><linearGradient id="cape-${id}" x2="1" y2="1"><stop stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient><radialGradient id="orb-${id}"><stop stop-color="#fff9d7"/><stop offset=".5" stop-color="${p[2]}"/><stop offset="1" stop-color="${p[0]}"/></radialGradient></defs><circle cx="90" cy="90" r="76" fill="${p[0]}" opacity=".1"/><path d="M38 196 Q52 132 66 117 L115 117 Q137 150 147 196Z" fill="url(#cape-${id})" stroke="${p[2]}" stroke-opacity=".7" stroke-width="2"/><path d="M62 82 Q55 35 91 24 Q128 36 121 83 L111 125 L67 125Z" fill="#17202e" stroke="${p[2]}" stroke-width="2"/><path d="M58 72 Q53 22 92 10 Q135 24 125 76 L108 60 L90 53 L72 64Z" fill="${p[0]}" stroke="${p[2]}" stroke-width="2"/><ellipse cx="91" cy="85" rx="24" ry="29" fill="#d9ac8d"/><path d="M68 78 Q80 42 115 66 L115 84 Q102 73 68 88Z" fill="#1a1e2a"/><path d="M79 88h5 M99 88h5" stroke="#352a29" stroke-width="3" stroke-linecap="round"/><path d="M85 104 Q92 110 100 103" fill="none" stroke="#8a4b43" stroke-width="2"/><path d="M132 42 L151 16" stroke="${p[2]}" stroke-width="5" stroke-linecap="round"/><circle cx="153" cy="14" r="10" fill="url(#orb-${id})" filter="drop-shadow(0 0 7px ${p[0]})"/><path d="M35 149 Q19 130 25 106 M145 146 Q161 124 153 102" fill="none" stroke="${p[2]}" stroke-width="3" opacity=".8"/></svg>`}
+function renderHeroOptions(){const wrap=$('heroOptions');wrap.innerHTML='';Object.entries(HEROES).forEach(([id,h])=>{const b=document.createElement('button');b.type='button';b.className='hero-choice'+(pickedHero===id?' selected':'');b.innerHTML=`<span class="choice-tick">✓</span><div class="hero-choice-art">${heroIllustration(id)}</div><b>${h.name}</b><small>${h.role}<br>${h.desc}</small>`;b.addEventListener('click',()=>{pickedHero=id;renderHeroOptions()});wrap.appendChild(b)})}
+function renderDragonOptions(){const wrap=$('dragonOptions');wrap.innerHTML='';Object.entries(DRAGONS).forEach(([id,d])=>{const b=document.createElement('button');b.type='button';b.className='dragon-choice'+(pickedDragon===id?' selected':'');b.innerHTML=`<span class="dragon-emoji">${d.emoji}</span><b>${d.name}</b><small>${d.desc}</small>`;b.addEventListener('click',()=>{pickedDragon=id;renderDragonOptions()});wrap.appendChild(b)})}
+function openCharacterSelect(){pickedHero=state.heroId;pickedDragon=state.dragonId;$('playerNameInput').value=state.playerName||HEROES[pickedHero].name;renderHeroOptions();renderDragonOptions();$('beginAdventureButton').textContent=state.hasChosenCharacter?'Use this character ✦':'Begin adventure ✦';$('characterBackdrop').classList.remove('hidden')}
+function closeCharacterSelect(){if(!state.hasChosenCharacter){toast('Choose a character to begin your adventure.');return}$('characterBackdrop').classList.add('hidden')}
+function applyCharacterAppearance(){const hero=HEROES[state.heroId]||HEROES.wanderer,dragon=DRAGONS[state.dragonId]||DRAGONS.ember;const scene=$('characterScene');if(scene){scene.style.setProperty('--hero-hood',hero.palette.hood);scene.style.setProperty('--hero-body',hero.palette.body);scene.style.setProperty('--hero-cape',hero.palette.cape)}const buddy=$('dragonBuddy');if(buddy)buddy.textContent=dragon.emoji;const caption=$('sceneCaption');if(caption)caption.textContent=dragon.name+' • '+hero.name;const note=$('companionNote');if(note)note.textContent=dragon.emoji+' '+dragon.name+' is following '+state.playerName;const button=$('characterButton');if(button)button.textContent='🧙 '+(state.playerName||hero.name);}
+function beginAdventure(){state.heroId=pickedHero;state.dragonId=pickedDragon;state.playerName=($('playerNameInput').value||HEROES[pickedHero].name).trim().slice(0,24)||HEROES[pickedHero].name;state.hasChosenCharacter=true;applyCharacterAppearance();saveProgress();$('characterBackdrop').classList.add('hidden');toast('Your adventure begins, '+state.playerName+'!')}
+
+function allStepsForNode(n){const q=[];n.skills.forEach(sid=>{const sk=pages[sid];if(!sk)return;if(sk.videos.length){sk.videos.forEach((v,i)=>q.push({key:sid+':'+i,skill:sk,skillId:sid,video:v,clipIndex:i}))}else q.push({key:sid+':practice',skill:sk,skillId:sid,video:null,clipIndex:0})});return q}
+function completedCount(n){return allStepsForNode(n).filter(q=>state.doneSteps.has(n.id+'/'+q.key)).length}
+function isDone(n){return state.doneNodes.has(n.id)}
+function isUnlocked(n){return n.needs.every(id=>state.doneNodes.has(id))}
+function setRealm(realm){
+  state.realm=['horizontal','chi','vertical'].includes(realm)?realm:'horizontal';
+  $('realmHorizontal').classList.toggle('active',state.realm==='horizontal');
+  $('realmChi').classList.toggle('active',state.realm==='chi');
+  $('realmVertical').classList.toggle('active',state.realm==='vertical');
+  const config={
+    horizontal:['The Horizontal Realm','Follow the supplied Horizontal tree: foundations, pivots, rewinds, propellors, stepping and matrix branches.'],
+    chi:['The Chi Roll Realm','Follow the Chi Roll tree from static foundations through vertical, horizontal, Vi-Chi and pressure families.'],
+    vertical:['The Vertical & Other Realm','Explore the Advanced Vertical & Other diagram: vertical foundations, wings, head rolls, stalls and partner pathways.']
+  }[state.realm];
+  $('realmTitle').textContent=config[0]; $('realmSubtitle').textContent=config[1];
+  renderMap();
+}
+function renderMap(){
+  const ids=maps[state.realm]||[]; currentPositions=layoutRealm(state.realm);
+  const layer=$('nodeLayer'); layer.innerHTML='';
+  const unlockedCount=ids.filter(id=>isUnlocked(nodes[id])).length;
+  $('unlockedText').textContent=unlockedCount+' / '+ids.length+' nodes available';
+  // Render one connector per actual prerequisite edge instead of a single decorative line.
+  let path='';
+  ids.forEach(id=>{
+    const n=nodes[id]; const to=nodePosition(id);
+    (n.needs||[]).filter(dep=>ids.includes(dep)).forEach(dep=>{
+      const from=nodePosition(dep); const x1=from[0]*10,y1=from[1]*6.6,x2=to[0]*10,y2=to[1]*6.6;
+      const bend=Math.max(24,Math.abs(x2-x1)*.42);
+      const c1=x1+bend,c2=x2-bend;
+      path+=`M ${x1} ${y1} C ${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2} `;
+    });
+  });
+  $('pathBase').setAttribute('d',path); $('pathGlow').setAttribute('d',path);
+  ids.forEach((id,i)=>{
+    const n=nodes[id]; const unlocked=isUnlocked(n),done=isDone(n),current=!done&&unlocked;
+    const b=document.createElement('button'); b.type='button';
+    b.className='level-node'+(done?' completed':'')+(!unlocked?' locked':'')+(current?' current':'')+(n.boss?' boss':'');
+    const pos=nodePosition(id); b.style.left=pos[0]+'%'; b.style.top=pos[1]+'%';
+    b.setAttribute('aria-label',(unlocked?'Open ':'Locked ')+n.title);
+    const req=(n.needs||[]).map(x=>nodes[x]?.title||x).join(' + ');
+    b.title=(done?'Completed · ':unlocked?'Open · ':'Locked · ')+n.title+(n.boss?' · Boss':'')+(!unlocked&&req?' · Needs: '+req:'');
+    const number=String(i+1).padStart(2,'0');
+    b.innerHTML='<span class="node-orb"><span class="node-num">'+number+'</span></span>'+(n.boss?'<span class="node-glyph">☠</span>':'')+'<span class="node-label">'+n.title+'</span>';
+    b.addEventListener('click',()=>{if(!unlocked){toast('Still sealed. Complete: '+req);return;}enterNode(n.id)});
+    layer.appendChild(b);
+  });
+  updateHUD();
+}
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+function enterNode(id){const n=nodes[id];if(!n||!isUnlocked(n))return;state.node=n;state.queue=allStepsForNode(n);state.queueIndex=state.queue.findIndex(q=>!state.doneSteps.has(n.id+'/'+q.key));if(state.queueIndex<0)state.queueIndex=0;
+ if(n.boss&&!isDone(n)){showBossIntro(n)}else openLessonScreen()}
+function showBossIntro(n){$('cinematic').classList.remove('hidden');$('cineEyebrow').textContent='BOSS ENCOUNTER · '+n.tier.toUpperCase();$('bossPortrait').textContent=n.boss.emoji;$('cineTitle').textContent=n.boss.name;$('cineCopy').textContent=n.boss.copy+' Complete the move sequence to defeat this guardian.';$('cineStart').textContent='Enter the boss arena →';clearTimeout(state.introTimer);state.introTimer=setTimeout(openBossNow,4300);$('cineStart').onclick=openBossNow;$('cineSkip').onclick=openBossNow}
+function openBossNow(){clearTimeout(state.introTimer);$('cinematic').classList.add('hidden');openLessonScreen()}
+function openLessonScreen(){const n=state.node;if(!n)return;$('lessonOverlay').classList.remove('hidden');$('lessonBreadcrumb').textContent=({horizontal:'Horizontal Realm',chi:'Chi Roll Realm',vertical:'Vertical & Other Realm'}[state.realm])+' / '+n.region;$('lessonStage').textContent='NODE '+(maps[state.realm].indexOf(n.id)+1)+' / '+maps[state.realm].length+' · '+n.region;$('lessonNodeTitle').textContent=n.title;$('lessonNodeDesc').textContent=n.boss?'Boss trial · '+n.boss.name:'A training node in your path through Aetheria.';$('lessonTier').textContent=n.tier+' · '+tierVerb(n.tier);$('characterScene').classList.toggle('scene-boss',!!n.boss);renderCurrentStep()}
+function tierVerb(t){return ({Novice:'Learn',Competent:'Explore',Proficient:'Refine',Expert:'Combine',Master:'Create'})[t]||'Practice'}
+function renderCurrentStep(){const n=state.node;const q=state.queue[state.queueIndex];if(!q)return;const sk=q.skill,video=q.video;const done=state.doneSteps.has(n.id+'/'+q.key);$('lessonCounter').textContent='MOVE '+(state.queueIndex+1)+' / '+state.queue.length;$('clipSubline').textContent=sk.code+' · '+(q.clipIndex+1)+' / '+(sk.videos.length||1);$('clipTitle').textContent=video?video[0]:sk.name+' · Practice checkpoint';$('skillSection').textContent=video?'CURRENT MOVE · '+sk.name.toUpperCase():'PRACTICE CHECKPOINT';$('skillTitle').textContent=video?video[0]:sk.name;$('skillDescription').textContent=sk.desc;$('skillCode').textContent=sk.code;$('skillTier').textContent=sk.tier;$('skillClipCount').textContent=(sk.videos.length||1)+' lesson '+(sk.videos.length===1?'clip':'steps');$('prereqText').textContent=sk.prereq;$('sourceLink').href=sk.url||({horizontal:H_TREE,chi:C_TREE,vertical:'https://www.youtube.com/@MasterFlowArtsDemoVids/playlists'}[state.realm]);$('sourceLink').textContent='↗ Official MasterFlowArts lesson';$('finishedButton').textContent=state.queueIndex===state.queue.length-1?'Complete node ✦':'Finished · Next move →';$('finishedButton').className='btn '+(state.queueIndex===state.queue.length-1?'success':'primary');
+ const frame=$('videoFrame');frame.innerHTML='';if(video&&video[1]){const iframe=document.createElement('iframe');iframe.src='https://www.youtube-nocookie.com/embed/'+video[1]+'?autoplay=1&mute=1&controls=1&loop=1&playlist='+video[1]+'&rel=0&modestbranding=1&playsinline=1';iframe.title='MasterFlowArts tutorial: '+video[0];iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';iframe.allowFullscreen=true;frame.appendChild(iframe)}else{const empty=document.createElement('div');empty.className='video-empty';empty.innerHTML='<div class="empty-inner"><div class="empty-icon">📖</div><h3>'+(video&&!video[1]?'Open the matching official playlist video':(sk.code==='17.0'?'Four demonstrations on the official page':'Open the official lesson'))+'</h3><p>'+(video&&!video[1]?'This matching skill-tree video is listed by MasterFlowArts, but the individual YouTube ID is not exposed in the text index. Use the official playlist/source link, then mark the checkpoint finished after practicing it.':(sk.code==='17.0'?'MasterFlowArts lists four Horizontal Chi Weave video demonstrations here, but its page-text index does not expose their individual YouTube IDs. Open the official source page to play them, or browse the skill-tree video channel.':'This item appears in the supplied skill tree, but no individual clip ID is currently linked. Open the official source or playlist, then mark the practice checkpoint finished after training it.'))+'</p><a class="source-link" href="'+(sk.url||((state.realm==='chi')?C_TREE:H_TREE))+'" target="_blank" rel="noopener">Open official lesson ↗</a><a class="source-link" href="https://www.youtube.com/@MasterFlowArtsDemoVids/playlists" target="_blank" rel="noopener">Browse the skill-tree playlists ↗</a></div>';frame.appendChild(empty)}
+ $('clipStrip').innerHTML='';state.queue.forEach((step,i)=>{const b=document.createElement('button');b.type='button';b.className='clip-chip'+(i===state.queueIndex?' active':'')+(state.doneSteps.has(n.id+'/'+step.key)?' done':'');b.textContent=(state.doneSteps.has(n.id+'/'+step.key)?'✓ ':'')+(i+1)+'. '+(step.video?step.video[0]:step.skill.name);b.addEventListener('click',()=>{state.queueIndex=i;renderCurrentStep()});$('clipStrip').appendChild(b)});
+ updateNodeProgress()}
+function updateNodeProgress(){const n=state.node,count=completedCount(n),total=state.queue.length;$('nodeProgressText').textContent=count+' / '+total+' complete';$('nodeProgressFill').style.width=(total?count/total*100:0)+'%'}
+function replayCurrent(){const f=$('videoFrame').querySelector('iframe');if(f){const src=f.src;f.src='about:blank';setTimeout(()=>f.src=src,60)}else toast('Open the official lesson page to replay its demonstration.')}
+function finishCurrent(){const n=state.node,q=state.queue[state.queueIndex];if(!q)return;const key=n.id+'/'+q.key;if(!state.doneSteps.has(key)){state.doneSteps.add(key);state.xp+=25;saveProgress();toast('Move mastered · +25 XP')}const next=state.queue.findIndex((step,i)=>i>state.queueIndex&&!state.doneSteps.has(n.id+'/'+step.key));if(next!==-1){state.queueIndex=next;renderCurrentStep();return;}const remaining=state.queue.findIndex(step=>!state.doneSteps.has(n.id+'/'+step.key));if(remaining!==-1){state.queueIndex=remaining;renderCurrentStep();return;}completeNode(n)}
+function completeNode(n){if(!state.doneNodes.has(n.id)){state.doneNodes.add(n.id);state.xp+=100;saveProgress()}$('lessonOverlay').classList.add('hidden');$('victory').classList.remove('hidden');$('victoryTitle').textContent=n.boss?n.boss.name+' defeated!':n.title+' mastered!';$('victoryCopy').textContent=n.boss?'The guardian falls, the sanctuary ignites, and a new route appears.':(DRAGONS[state.dragonId].name+' celebrates. Your path through Aetheria has grown brighter.');const ids=maps[state.realm];const candidates=ids.map(id=>nodes[id]).filter(x=>isUnlocked(x)&&!isDone(x)&&(x.needs||[]).includes(n.id));const next=candidates.length===1?candidates[0]:null;state.nextNode=next?next.id:null;$('continueButton').textContent=next?'Continue to '+next.title+' →':(candidates.length>1?'Choose your next branch →':'Return to the realm map →');renderMap()}
+function backMap(){clearTimeout(state.introTimer);$('lessonOverlay').classList.add('hidden');$('cinematic').classList.add('hidden');renderMap()}
+function continueFromWin(){const next=state.nextNode;$('victory').classList.add('hidden');if(next){enterNode(next)}else{backMap()}}
+
+const MF_TRICKTIONARY_PLAYLIST='PL5gfCsdBXIsaL7_xjaiicIfY8XWYlj5kZ'; // legacy archive; current skill-tree playlists are linked in the archive panel
+const MF_SKILLTREE_PLAYLISTS='https://www.youtube.com/@MasterFlowArtsDemoVids/playlists';
+function openArchive(){const frame=$('archiveFrame');if(!frame.src||frame.src==='about:blank')frame.src='https://www.youtube-nocookie.com/embed/videoseries?list='+MF_TRICKTIONARY_PLAYLIST+'&controls=1&loop=1&playlist='+MF_TRICKTIONARY_PLAYLIST+'&rel=0&modestbranding=1';$('archiveBackdrop').classList.remove('hidden')}
+function closeArchive(){$('archiveBackdrop').classList.add('hidden');$('archiveFrame').src='about:blank'}
+function playArchiveVideo(id){$('archiveFrame').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&controls=1&loop=1&playlist='+id+'&rel=0&modestbranding=1&playsinline=1'}
+
+function showCodex(){$('codexBackdrop').classList.remove('hidden')}function hideCodex(){$('codexBackdrop').classList.add('hidden')}
+$('realmHorizontal').addEventListener('click',()=>setRealm('horizontal'));$('realmChi').addEventListener('click',()=>setRealm('chi'));$('realmVertical').addEventListener('click',()=>setRealm('vertical'));$('backToMap').addEventListener('click',backMap);$('replayButton').addEventListener('click',replayCurrent);$('finishedButton').addEventListener('click',finishCurrent);$('continueButton').addEventListener('click',continueFromWin);$('returnMapButton').addEventListener('click',()=>{$('victory').classList.add('hidden');backMap()});$('codexButton').addEventListener('click',showCodex);$('closeCodex').addEventListener('click',hideCodex);$('codexBackdrop').addEventListener('click',e=>{if(e.target===$('codexBackdrop'))hideCodex()});
+$('characterButton').addEventListener('click',openCharacterSelect);$('beginAdventureButton').addEventListener('click',beginAdventure);document.querySelectorAll('[data-close-character]').forEach(b=>b.addEventListener('click',closeCharacterSelect));$('characterBackdrop').addEventListener('click',e=>{if(e.target===$('characterBackdrop'))closeCharacterSelect()});
+$('saveButton').addEventListener('click',openSaveManager);document.querySelectorAll('[data-close-save]').forEach(b=>b.addEventListener('click',closeSaveManager));$('saveBackdrop').addEventListener('click',e=>{if(e.target===$('saveBackdrop'))closeSaveManager()});$('exportSaveButton').addEventListener('click',exportSaveFile);$('importSaveButton').addEventListener('click',()=>$('importSaveInput').click());$('importSaveInput').addEventListener('change',e=>{importSaveFile(e.target.files?.[0]);e.target.value=''});
+$('archiveButton').addEventListener('click',openArchive);document.querySelectorAll('[data-close-archive]').forEach(b=>b.addEventListener('click',closeArchive));$('archiveBackdrop').addEventListener('click',e=>{if(e.target===$('archiveBackdrop'))closeArchive()});document.querySelectorAll('[data-archive-video]').forEach(b=>b.addEventListener('click',()=>playArchiveVideo(b.dataset.archiveVideo)));
+loadProgress();updateHUD();renderMap();applyCharacterAppearance();if(!state.hasChosenCharacter)openCharacterSelect();document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('archiveBackdrop').classList.contains('hidden'))closeArchive();else if(!$('saveBackdrop').classList.contains('hidden'))closeSaveManager();else if(!$('characterBackdrop').classList.contains('hidden'))closeCharacterSelect();else if(!$('codexBackdrop').classList.contains('hidden'))hideCodex();}});
+</script>
+</body>
+</html>
