@@ -40,7 +40,7 @@ const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire:
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 700], [1250, 290]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
-  stormspire: [[300, 760], [720, 720], [1120, 640], [1300, 420], [860, 330], [800, 130]],
+  stormspire: [[265, 640], [655, 665], [805, 475], [995, 325], [683, 292], [826, 118]],
   skyhold: [[800, 450]],
 };
 // Where each character's hand is in its art (fraction of width, fraction of height) and the art's width/height ratio.
