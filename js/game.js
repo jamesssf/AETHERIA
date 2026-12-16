@@ -461,6 +461,7 @@ const TRAILS = {
   'windmill-meadows': [[0, 826], [311, 764], [559, 671], [807, 590], [1056, 528], [1211, 472], [1242, 397], [1130, 348], [1180, 292]],
   'twin-falls': TRAIL_SWEEP, 'bridgewood': TRAIL_SWEEP, 'lighthouse-point': TRAIL_SWEEP, 'tidepools': TRAIL_SWEEP, 'whirlpool-bay': TRAIL_SWEEP,
   'mirror-lake': [[186, 870], [155, 621], [311, 497], [559, 435], [807, 385], [1056, 323], [1149, 236]],
+  'backwater-mangroves': [[994, 882], [1180, 795], [1366, 652], [1335, 578], [1118, 515], [932, 460], [900, 428], [1056, 373], [1025, 335], [869, 311], [776, 292], [621, 267], [590, 236]],
 };
 function alongTrail(line, count, from = 0.06) {
   const seg = []; let total = 0;
