@@ -58,11 +58,11 @@ function tokenSVG([nx, ny]) {
 const RANKS = [[0, 'Apprentice'], [400, 'Spinner'], [1000, 'Weaver'], [1800, 'Flowkeeper'], [2400, 'Dragon Dancer']];
 
 /* ---------------- state ---------------- */
-const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, unlockAll: false, started: false });
+const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false });
 let S = load();
 let view = { screen: 'title' };
 function load() {
-  try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch (e) { return fresh(); }
+  try { const o = Object.assign(fresh(), JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); return o; } catch (e) { return fresh(); }
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
 
@@ -185,6 +185,9 @@ function biomeUnlocked(ci, bi) {
   return bi === 0 || !!S.freed[DATA[ci].biomes[bi - 1].id];
 }
 const bossUnlocked = b => S.unlockAll || doneCount(b) === b.nodes.length;
+// Explore mode lets you look inside locked areas; locks still show and progress can't be recorded there.
+const canEnterContinent = ci => continentUnlocked(ci) || S.explore;
+const canEnterBiome = (ci, bi) => biomeUnlocked(ci, bi) || S.explore;
 function continentStats(c) {
   let done = 0, total = 0;
   c.biomes.forEach(b => { done += doneCount(b) + phasesDone(b); total += b.nodes.length + b.boss.phases.length; });
@@ -210,6 +213,7 @@ function topbar({ back, title, sub, extra = '' }) {
     <div><div class="title">${esc(title)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
     ${extra}<div class="spacer"></div>
     <span class="chip"><span class="avatar" data-avatar></span>${esc(S.name || ch.name)} · ${rank()}</span>
+    <button class="chip explore ${S.explore ? 'on' : ''}" data-act="explore" title="Look inside locked areas without unlocking them">&#128065; Explore ${S.explore ? 'on' : 'off'}</button>
     <span class="chip">&#10022; ${xp()} XP</span>
     <button class="iconbtn" data-act="settings" aria-label="Settings">&#9881;</button>
   </div>`;
@@ -217,6 +221,8 @@ function topbar({ back, title, sub, extra = '' }) {
 function wireTopbar(root, backFn) {
   const b = root.querySelector('[data-act=back]'); if (b) b.onclick = backFn;
   root.querySelector('[data-act=settings]').onclick = openSettings;
+  const ex = root.querySelector('[data-act=explore]');
+  if (ex) ex.onclick = () => { S.explore = !S.explore; save(); render(); toast(S.explore ? 'Explore on: you can look inside locked areas. Locks stay until you earn them.' : 'Explore off.'); };
   const av = root.querySelector('[data-avatar]');
   if (av) { const ch = CHARACTERS.find(c => c.id === S.char) || CHARACTERS[0]; av.style.backgroundImage = `url("${charSVG(ch)}")`; applyArt(av, 'char-' + ch.id, { key: true }); }
 }
@@ -326,10 +332,13 @@ function smoothPath(pts) {
   }
   return d;
 }
+function trailSVG(d, dim) {
+  return `<path class="trail-under ${dim ? 'dim' : ''}" d="${d}"/><path class="trail ${dim ? 'dim' : ''}" d="${d}"/>`;
+}
 function spotSVG({ x, y, label, sub, state, color, idx }) {
   const locked = state === 'locked', done = state === 'done';
   const fill = locked ? '#3a404d' : done ? color : '#1a2030';
-  return `<g class="spot ${locked ? 'locked' : ''}" data-idx="${idx}" tabindex="0">
+  return `<g class="spot ${locked ? (S.explore ? 'locked peek' : 'locked') : ''}" data-idx="${idx}" tabindex="0">
     ${state === 'open' ? `<circle class="pulse" cx="${x}" cy="${y}" r="52" fill="none" stroke="${color}" stroke-width="4"/>` : ''}
     <g class="ring"><circle cx="${x}" cy="${y}" r="44" fill="${fill}" stroke="${locked ? '#6b7280' : color}" stroke-width="6"/>
     <text x="${x}" y="${y + 10}" text-anchor="middle" font-size="30" fill="${done ? '#14200f' : '#f6f1e7'}" style="font-weight:800">${locked ? '&#128274;' : done ? '&#10003;' : idx + 1}</text></g>
@@ -353,7 +362,7 @@ function renderWorld() {
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       <image id="mapimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG('world', PALETTES.world)}"/>
-      <path class="trail" d="${smoothPath(order)}"/>
+      ${trailSVG(smoothPath(order))}
       ${spots.map(spotSVG).join('')}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world', { attr: 'href' }); $('#bg').classList.add('backdrop');
@@ -361,7 +370,7 @@ function renderWorld() {
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
       const ci = +g.dataset.idx;
-      if (!continentUnlocked(ci)) return toast(`Free ${DATA[ci - 1].biomes.slice(-1)[0].boss.name.replace(/^The /, 'the ')} to open ${DATA[ci].name}.`);
+      if (!canEnterContinent(ci)) return toast(`Free ${DATA[ci - 1].biomes.slice(-1)[0].boss.name.replace(/^The /, 'the ')} to open ${DATA[ci].name}.`);
       if (DATA[ci].biomes.length === 1) go('biome', { ci, bi: 0 }); else go('continent', { ci });
     };
     g.onclick = open; g.onkeydown = e => { if (e.key === 'Enter') open(); };
@@ -385,8 +394,7 @@ function renderContinent() {
     ${topbar({ back: true, title: c.name, sub: `${c.level} · ${st.done} of ${st.total} cleared` })}
     <div class="map-wrap"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       <image id="mapimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG(c.id, PALETTES[c.id])}"/>
-      <path class="trail dim" d="${smoothPath(pts)}"/>
-      <path class="trail" d="${smoothPath(pts.slice(0, Math.max(1, freedUpTo)))}"/>
+      ${trailSVG(smoothPath(pts), true)}${trailSVG(smoothPath(pts.slice(0, Math.max(1, freedUpTo))))}
       ${spots.map(spotSVG).join('')}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id, { attr: 'href' }); $('#bg').classList.add('backdrop');
@@ -394,7 +402,7 @@ function renderContinent() {
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
       const bi = +g.dataset.idx;
-      if (!biomeUnlocked(ci, bi)) return toast(`Break the Still Knot in ${c.biomes[bi - 1].name} first.`);
+      if (!canEnterBiome(ci, bi)) return toast(`Break the Still Knot in ${c.biomes[bi - 1].name} first.`);
       go('biome', { ci, bi });
     };
     g.onclick = open; g.onkeydown = e => { if (e.key === 'Enter') open(); };
@@ -420,6 +428,7 @@ function renderBiome() {
   const pts = biomePoints(b.nodes.length);
   const p = biomeProgress(b), freed = !!S.freed[b.id];
   const bossOpen = bossUnlocked(b);
+  const areaLocked = !biomeUnlocked(ci, bi);
   const nextIdx = b.nodes.findIndex(n => !isDone(n.id));
   const tokenAt = nextIdx >= 0 ? pts[nextIdx] : pts[pts.length - 1];
   const nodesSVG = b.nodes.map((n, i) => {
@@ -432,7 +441,7 @@ function renderBiome() {
   const [bx, by] = pts[pts.length - 1];
   const bossCol = b.boss.kind === 'knot' ? '#9fb3d1' : b.boss.kind === 'warden' ? '#f2c46b' : '#c58af0';
   const bossLabel = b.boss.kind === 'knot' ? 'STILL KNOT' : b.boss.kind === 'warden' ? 'WARDEN' : 'FINAL';
-  const bossSVG = `<g class="node boss ${bossOpen ? '' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
+  const bossSVG = `<g class="node boss ${bossOpen ? '' : S.explore ? 'locked peek' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
     ${bossOpen && !freed ? `<circle class="pulse" cx="${bx}" cy="${by}" r="64" fill="none" stroke="${bossCol}" stroke-width="5"/>` : ''}
     <g class="ring"><circle cx="${bx}" cy="${by}" r="54" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
     <text x="${bx}" y="${by + 14}" text-anchor="middle" font-size="38" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
@@ -440,10 +449,10 @@ function renderBiome() {
   const filter = freed ? 'none' : `grayscale(${(1 - p).toFixed(2)}) brightness(${(0.78 + 0.22 * p).toFixed(2)})`;
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(b.id, PALETTES[c.id])}');filter:${filter}"></div>
-    ${topbar({ back: true, title: b.name, sub: `${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
+    ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
       extra: `<div style="width:160px" class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` })}
     <div class="map-wrap"><svg viewBox="${portrait() ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
-      <path class="trail" d="${smoothPath(pts)}"/>
+      ${trailSVG(smoothPath(pts))}
       ${nodesSVG}${bossSVG}
       ${tokenSVG(tokenAt)}
     </svg></div></div>`;
@@ -458,7 +467,7 @@ function renderBiome() {
     g.onmouseleave = hideHover;
     const open = () => {
       hideHover();
-      if (isBoss) { if (!bossOpen) return toast(`Learn all ${b.nodes.length} moves in ${b.name} to face the boss.`); openBoss(ci, bi); }
+      if (isBoss) { if (!bossOpen && !S.explore) return toast(`Learn all ${b.nodes.length} moves in ${b.name} to face the boss.`); openBoss(ci, bi); }
       else openNode(ci, bi, +g.dataset.i);
     };
     g.onclick = open; g.onkeydown = e => { if (e.key === 'Enter') open(); };
@@ -493,7 +502,7 @@ function openNode(ci, bi, i, tab = 0) {
   const c = DATA[ci], b = c.biomes[bi], n = b.nodes[i];
   const vids = [{ label: 'Demo', id: n.v }].concat((n.tut || []).map((t, k) => ({ label: (n.tut.length > 1 ? `Lesson ${k + 1}` : 'Lesson'), id: t[0] })));
   const cur = vids[tab] || vids[0];
-  const done = isDone(n.id);
+  const done = isDone(n.id), ro = !biomeUnlocked(ci, bi);
   const m = modal(`
     <div class="modal-head"><div><div class="kicker">${esc(b.name)} · Move ${i + 1} of ${b.nodes.length}</div><h2>${esc(n.t)}</h2></div>
       <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
@@ -504,12 +513,12 @@ function openNode(ci, bi, i, tab = 0) {
       <button class="btn small" data-act="next" ${i === b.nodes.length - 1 ? 'disabled' : ''}>Next &#8594;</button>
       <a href="https://www.youtube.com/watch?v=${cur.id}" target="_blank" rel="noopener">Open on YouTube</a>
       <div class="spacer"></div>
-      <button class="btn ${done ? '' : 'learned'}" data-act="learn">${done ? 'Learned &#10003; (undo)' : 'Mark learned'}</button>
+      ${ro ? `<span class="muted">&#128274; Exploring. Unlock ${esc(b.name)} to record progress.</span>` : `<button class="btn ${done ? '' : 'learned'}" data-act="learn">${done ? 'Learned &#10003; (undo)' : 'Mark learned'}</button>`}
     </div>`, { onClose: render });
   m.root.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => openNode(ci, bi, i, +t.dataset.tab));
   m.root.querySelector('[data-act=prev]').onclick = () => openNode(ci, bi, i - 1);
   m.root.querySelector('[data-act=next]').onclick = () => openNode(ci, bi, i + 1);
-  m.root.querySelector('[data-act=learn]').onclick = () => {
+  if (!ro) m.root.querySelector('[data-act=learn]').onclick = () => {
     if (done) { delete S.done[n.id]; save(); render(); return openNode(ci, bi, i, tab); }
     S.done[n.id] = true; save(); render(); toast(`+${XP_MOVE} XP`);
     const nextOpen = b.nodes.findIndex((x, k) => k > i && !isDone(x.id));
@@ -522,7 +531,7 @@ function openNode(ci, bi, i, tab = 0) {
 function openBoss(ci, bi, ph) {
   const c = DATA[ci], b = c.biomes[bi], boss = b.boss;
   if (ph === undefined) { ph = boss.phases.findIndex(p => !isDone('boss:' + p.id)); if (ph < 0) ph = 0; }
-  const p = boss.phases[ph], done = isDone('boss:' + p.id);
+  const p = boss.phases[ph], done = isDone('boss:' + p.id), ro = !biomeUnlocked(ci, bi) || !bossUnlocked(b);
   const kicker = boss.kind === 'knot' ? `Still Knot · ${b.name}` : boss.kind === 'warden' ? `Warden of ${c.name}` : 'Final boss';
   const portrait = boss.kind === 'knot' ? '' : `<img id="bossart" alt="" style="height:84px;display:none">`;
   const m = modal(`
@@ -533,14 +542,14 @@ function openBoss(ci, bi, ph) {
     <div class="modal-foot">
       <a href="https://www.youtube.com/watch?v=${p.v}" target="_blank" rel="noopener">Open on YouTube</a>
       <div class="spacer"></div>
-      <button class="btn ${done ? '' : 'learned'}" data-act="clear">${done ? 'Cleared &#10003; (undo)' : boss.phases.length > 1 ? 'Phase cleared' : 'Defeat the boss'}</button>
+      ${ro ? `<span class="muted">&#128274; Exploring. ${biomeUnlocked(ci, bi) ? `Learn all ${b.nodes.length} moves here` : `Unlock ${esc(b.name)}`} to fight this boss.</span>` : `<button class="btn ${done ? '' : 'learned'}" data-act="clear">${done ? 'Cleared &#10003; (undo)' : boss.phases.length > 1 ? 'Phase cleared' : 'Defeat the boss'}</button>`}
     </div>`, { onClose: render });
   if (boss.kind !== 'knot') {
     const code = { warden: { greenreach: 'boss-grove-warden', tidewild: 'boss-tide-warden', stormspire: 'boss-storm-warden' }[c.id], final: 'boss-aurex' }[boss.kind];
     loadArt(code, true).then(url => { const el = $('#bossart'); if (url && el) { el.src = url; el.style.display = 'block'; } });
   }
   m.root.querySelectorAll('[data-ph]').forEach(t => t.onclick = () => openBoss(ci, bi, +t.dataset.ph));
-  m.root.querySelector('[data-act=clear]').onclick = () => {
+  if (!ro) m.root.querySelector('[data-act=clear]').onclick = () => {
     if (done) { delete S.done['boss:' + p.id]; delete S.freed[b.id]; save(); render(); return openBoss(ci, bi, ph); }
     S.done['boss:' + p.id] = true; toast(`+${XP_PHASE} XP`);
     if (boss.phases.every(x => isDone('boss:' + x.id))) { S.freed[b.id] = true; save(); render(); victory(ci, bi); }
@@ -571,14 +580,19 @@ function openSettings() {
     <div class="settings-body">
       <div class="settings-row"><label for="sname">Name</label><input id="sname" type="text" maxlength="24" value="${esc(S.name)}"></div>
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
-      <div class="settings-row"><label for="unlock">Open all areas</label><input id="unlock" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">For moves you already know: skip the unlock order.</span></div>
+      <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
+      <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
       <div class="settings-row"><label>Story</label><button class="btn small" data-act="intro">Replay intro</button><button class="btn small" data-act="title">Title screen</button></div>
       <div class="settings-row"><label>Save file</label><button class="btn small" data-act="export">Export progress</button><button class="btn small" data-act="import">Import progress</button><input id="file" type="file" accept="application/json" hidden></div>
       <div class="settings-row"><label>Danger</label><button class="btn small" data-act="reset">Erase all progress</button></div>
     </div>`, { onClose: render });
   const r = m.root;
   r.querySelector('#sname').onchange = e => { S.name = e.target.value.trim(); save(); };
-  r.querySelector('#unlock').onchange = e => { S.unlockAll = e.target.checked; save(); };
+  r.querySelector('#unlock').onchange = e => { S.explore = e.target.checked; save(); };
+  r.querySelector('#unlockall').onchange = e => {
+    if (e.target.checked && !confirm('Unlock every area and boss? The normal path asks you to earn each one. You can turn this back off any time; your progress is kept either way.')) { e.target.checked = false; return; }
+    S.unlockAll = e.target.checked; save(); toast(S.unlockAll ? 'All areas unlocked.' : 'Locks restored.');
+  };
   r.querySelector('[data-act=char]').onclick = () => { modalRoot.innerHTML = ''; go('character'); };
   r.querySelector('[data-act=staff]').onclick = () => { modalRoot.innerHTML = ''; go('staff'); };
   r.querySelector('[data-act=intro]').onclick = () => { modalRoot.innerHTML = ''; go('intro', { i: 0 }); };
