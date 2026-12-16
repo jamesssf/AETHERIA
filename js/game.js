@@ -1019,7 +1019,9 @@ function renderJourney() {
       <div class="speaker"><img id="wardenart" src="${charSVG({ color: jr.color })}" alt=""></div>
       <div class="speech"><div class="kicker">${esc(jr.name)}, freed</div><p id="say"></p>
         <button class="btn primary" data-act="next" style="visibility:hidden">Continue &#8594;</button></div></div>`;
-    applyArt($('#bg'), jr.leave); applyArt($('#wardenart'), jr.warden, { key: true, attr: 'src' });
+    applyArt($('#bg'), jr.leave);
+    // Freed Warden art if it exists, otherwise the frozen portrait.
+    loadArt(jr.warden + '-free', true).then(u => { const el = $('#wardenart'); if (!el) return; if (u) el.src = u; else applyArt(el, jr.warden, { key: true, attr: 'src' }); });
     // Type the words out, the way a character speaks; a click shows it all at once.
     const p = $('#say'), btn = app.querySelector('[data-act=next]'); let n = 0;
     const tick = () => { n += 2; p.textContent = text.slice(0, n); if (n < text.length) journeyRaf = requestAnimationFrame(tick); else btn.style.visibility = 'visible'; };
