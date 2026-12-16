@@ -9,7 +9,16 @@ A dragon staff learning game. 162 demo videos from the MasterFlowArts skill tree
 | Stormspire | Advanced | 6 | 45 |
 | Skyhold | Expert | 1 (final boss) | 1 |
 
-Each area has up to 10 move nodes and a boss. Open a node, the demo loops, practice, then press **Mark learned**. Clear every move to unlock the boss; beat it to open the next area. Progress saves in the browser (export/import in Settings).
+Each area has up to 10 move nodes and a boss. Open a node, the demo loops, practice, then rate yourself: one star (can do it), two (both sides), three (in flow). Learn every move to unlock the boss; beat it to open the next area. Progress saves in the browser (export/import in Settings).
+
+## Practice features
+
+- **Hands-free training** (Practice button): each demo loops for a set time, then the next starts on its own. Space skips, P pauses, M mirrors, S changes speed, Esc ends. Optional beeps.
+- **Mirror and slow motion** on every video.
+- **The Stillness returns:** moves left unpracticed for two weeks start to fade, and go grey at three weeks. Practicing them brings the color back. Nothing re-locks.
+- **Flow combos** (after the Grove Warden): chains of 2-4 learned moves that connect, trained back to back.
+- **Notes** on every move, and a **practice streak** that allows one rest day between sessions.
+- **Explore** lets you look inside locked areas; **Unlock all areas** (Settings) opens everything.
 
 ## Art
 

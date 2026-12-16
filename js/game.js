@@ -5,7 +5,9 @@
 
 const DATA = window.GAME_DATA;
 const SAVE_KEY = 'dragonstaff-stillness-v1';
-const XP_MOVE = 10, XP_PHASE = 25;
+const XP_MOVE = 10, XP_PHASE = 25, XP_COMBO = 30;
+const DAY = 86400000, FADE_START = 14, FADE_FULL = 21;
+const STAR_LABELS = ['', 'Can do it', 'Both sides', 'In flow'];
 
 /* ---------------- content ---------------- */
 const CHARACTERS = [
@@ -58,11 +60,17 @@ function tokenSVG([nx, ny]) {
 const RANKS = [[0, 'Apprentice'], [400, 'Spinner'], [1000, 'Weaver'], [1800, 'Flowkeeper'], [2400, 'Dragon Dancer']];
 
 /* ---------------- state ---------------- */
-const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false });
+const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false,
+  stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60 });
 let S = load();
 let view = { screen: 'title' };
 function load() {
-  try { const o = Object.assign(fresh(), JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); return o; } catch (e) { return fresh(); }
+  try {
+    const o = Object.assign(fresh(), JSON.parse(localStorage.getItem(SAVE_KEY)) || {});
+    // Older saves only had "learned": treat those as one star, practiced now.
+    for (const k in o.done) if (o.done[k] && !k.startsWith('boss:')) { if (!o.stars[k]) o.stars[k] = 1; if (!o.last[k]) o.last[k] = Date.now(); }
+    return o;
+  } catch (e) { return fresh(); }
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
 
@@ -195,15 +203,49 @@ function continentStats(c) {
 }
 function xp() {
   let x = 0;
-  for (const k in S.done) if (S.done[k]) x += k.startsWith('boss:') ? XP_PHASE : XP_MOVE;
-  return x;
+  for (const k in S.done) if (S.done[k]) x += k.startsWith('boss:') ? XP_PHASE : XP_MOVE + 5 * (starsOf(k) - 1);
+  return x + (S.combos || 0) * XP_COMBO;
 }
 const rank = () => RANKS.filter(([min]) => xp() >= min).pop()[1];
 
+/* ---------------- practice: stars, fading, streak ---------------- */
+const starsOf = id => S.stars[id] || (S.done[id] ? 1 : 0);
+const starStr = n => '\u2605'.repeat(n) + '\u2606'.repeat(3 - n);
+function localDay(t = Date.now()) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function markDay() { const t = localDay(); if (!S.days.includes(t)) { S.days.push(t); S.days = S.days.slice(-400); } }
+function touch(id) { S.last[id] = Date.now(); markDay(); }
+function setStars(id, n) {
+  if (n > 0) { S.stars[id] = n; S.done[id] = true; } else { delete S.stars[id]; delete S.done[id]; }
+  touch(id); save();
+}
+// 0 = fresh, 1 = fading (2+ weeks), 2 = faded (3+ weeks). Visual only: nothing ever re-locks.
+function fadeLevel(id) {
+  if (!isDone(id) || !S.last[id]) return 0;
+  const days = (Date.now() - S.last[id]) / DAY;
+  return days >= FADE_FULL ? 2 : days >= FADE_START ? 1 : 0;
+}
+// Practice days in a row; one rest day between practice days doesn't break the chain.
+function streak() {
+  const set = new Set(S.days); let n = 0, gap = 0;
+  for (let t = Date.now(), i = 0; i < 800; i++, t -= DAY) {
+    if (set.has(localDay(t))) { n++; gap = 0; }
+    else if (++gap > (n ? 1 : 2)) break;  // today may still be ahead of you
+  }
+  return n;
+}
+const MOVES = [];           // every move with where it lives
+DATA.forEach((c, ci) => c.biomes.forEach((b, bi) => {
+  b.nodes.forEach((n, i) => MOVES.push({ m: n, ci, bi, i, key: n.id }));
+  b.boss.phases.forEach((ph, k) => MOVES.push({ m: ph, ci, bi, ph: k, key: 'boss:' + ph.id, boss: true }));
+}));
+const learnedMoves = () => MOVES.filter(x => isDone(x.key));
+const fadingMoves = () => MOVES.filter(x => !x.boss && fadeLevel(x.key) > 0);
+const combosUnlocked = () => S.unlockAll || !!S.freed.bridgewood;
+
 /* ---------------- navigation ---------------- */
-function go(screen, extra = {}) { view = Object.assign({ screen }, extra); hideHover(); render(); }
+function go(screen, extra = {}) { stopTraining(); view = Object.assign({ screen }, extra); hideHover(); render(); }
 function render() {
-  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome }[view.screen];
+  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos }[view.screen];
   fn();
 }
 function topbar({ back, title, sub, extra = '' }) {
@@ -212,15 +254,17 @@ function topbar({ back, title, sub, extra = '' }) {
     ${back ? `<button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button>` : ''}
     <div><div class="title">${esc(title)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
     ${extra}<div class="spacer"></div>
-    <span class="chip"><span class="avatar" data-avatar></span>${esc(S.name || ch.name)} · ${rank()}</span>
+    <span class="chip who"><span class="avatar" data-avatar></span>${esc(S.name || ch.name)} · ${rank()} · ${xp()} XP</span>
+    <span class="chip streak" title="Practice days in a row (one rest day is fine)">&#128293; ${streak()}</span>
     <button class="chip explore ${S.explore ? 'on' : ''}" data-act="explore" title="Look inside locked areas without unlocking them">&#128065; Explore ${S.explore ? 'on' : 'off'}</button>
-    <span class="chip">&#10022; ${xp()} XP</span>
+    <button class="btn small primary" data-act="practice">Practice${fadingMoves().length ? ` · ${fadingMoves().length} fading` : ''}</button>
     <button class="iconbtn" data-act="settings" aria-label="Settings">&#9881;</button>
   </div>`;
 }
 function wireTopbar(root, backFn) {
   const b = root.querySelector('[data-act=back]'); if (b) b.onclick = backFn;
   root.querySelector('[data-act=settings]').onclick = openSettings;
+  const pr = root.querySelector('[data-act=practice]'); if (pr) pr.onclick = openPracticeHub;
   const ex = root.querySelector('[data-act=explore]');
   if (ex) ex.onclick = () => { S.explore = !S.explore; save(); render(); toast(S.explore ? 'Explore on: you can look inside locked areas. Locks stay until you earn them.' : 'Explore off.'); };
   const av = root.querySelector('[data-avatar]');
@@ -432,11 +476,13 @@ function renderBiome() {
   const nextIdx = b.nodes.findIndex(n => !isDone(n.id));
   const tokenAt = nextIdx >= 0 ? pts[nextIdx] : pts[pts.length - 1];
   const nodesSVG = b.nodes.map((n, i) => {
-    const [x, y] = pts[i], done = isDone(n.id);
-    return `<g class="node" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
+    const [x, y] = pts[i], done = isDone(n.id), fade = fadeLevel(n.id), st = starsOf(n.id);
+    const fill = !done ? '#1a2030' : fade === 2 ? '#7d8796' : fade === 1 ? '#a9b8a0' : c.color;
+    return `<g class="node ${fade ? 'faded' : ''}" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
       ${i === nextIdx ? `<circle class="pulse" cx="${x}" cy="${y}" r="42" fill="none" stroke="${c.color}" stroke-width="4"/>` : ''}
-      <g class="ring"><circle cx="${x}" cy="${y}" r="34" fill="${done ? c.color : '#1a2030'}" stroke="${done ? '#fff8' : c.color}" stroke-width="5"/>
-      <text x="${x}" y="${y + 9}" text-anchor="middle" font-size="26" fill="${done ? '#14200f' : '#f6f1e7'}">${done ? '&#10003;' : i + 1}</text></g></g>`;
+      <g class="ring"><circle cx="${x}" cy="${y}" r="34" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="5" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
+      <text x="${x}" y="${y + 9}" text-anchor="middle" font-size="26" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>
+      ${done ? `<text class="stars" x="${x}" y="${y + 58}" text-anchor="middle" font-size="20">${starStr(st)}</text>` : ''}</g>`;
   }).join('');
   const [bx, by] = pts[pts.length - 1];
   const bossCol = b.boss.kind === 'knot' ? '#9fb3d1' : b.boss.kind === 'warden' ? '#f2c46b' : '#c58af0';
@@ -446,7 +492,11 @@ function renderBiome() {
     <g class="ring"><circle cx="${bx}" cy="${by}" r="54" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
     <text x="${bx}" y="${by + 14}" text-anchor="middle" font-size="38" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
     <text class="spot-sub" x="${bx}" y="${by + 88}" text-anchor="middle" font-size="20">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
-  const filter = freed ? 'none' : `grayscale(${(1 - p).toFixed(2)}) brightness(${(0.78 + 0.22 * p).toFixed(2)})`;
+  // Color comes back as moves are learned, and drains again from moves left unpracticed.
+  const tot = b.nodes.length + b.boss.phases.length;
+  const live = (b.nodes.filter(n => isDone(n.id) && fadeLevel(n.id) < 2).length + phasesDone(b)) / tot;
+  const cp = freed ? Math.max(live, 0.55) : live;
+  const filter = cp >= 0.999 ? 'none' : `grayscale(${(1 - cp).toFixed(2)}) brightness(${(0.78 + 0.22 * cp).toFixed(2)})`;
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(b.id, PALETTES[c.id])}');filter:${filter}"></div>
     ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
@@ -485,13 +535,52 @@ function showHover(text, target) {
 function hideHover() { if (hoverEl) { hoverEl.remove(); hoverEl = null; } }
 
 /* ---------------- modals ---------------- */
-const embed = id => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&rel=0&modestbranding=1&playsinline=1`;
+const embed = id => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+const RATES = [1, 0.5, 0.25];
+let rateTimer = null;
+function videoHTML(id, title, cls = '') {
+  return `<div class="video-box ${cls} ${S.mirror ? 'mirror' : ''}"><iframe class="yt" src="${embed(id)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    <div class="vctl">
+      <button class="tab ${S.mirror ? 'on' : ''}" data-v="mirror" title="Flip left and right (M)">&#8644; Mirror</button>
+      ${RATES.map(r => `<button class="tab ${S.rate === r ? 'on' : ''}" data-rate="${r}" title="Playback speed (S)">${r === 1 ? 'Normal' : r === 0.5 ? '&#189; speed' : '&#188; speed'}</button>`).join('')}
+    </div>`;
+}
+function ytCmd(root, func, args = []) {
+  root.querySelectorAll('iframe.yt').forEach(f => {
+    try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*'); f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch (e) { /* not ready */ }
+  });
+}
+function wireVideo(root) {
+  const apply = () => ytCmd(root, 'setPlaybackRate', [S.rate]);
+  root.querySelectorAll('iframe.yt').forEach(f => f.addEventListener('load', () => setTimeout(apply, 600)));
+  clearInterval(rateTimer);
+  // The loop restarts the player, which resets its speed, so keep re-applying it.
+  rateTimer = setInterval(() => { if (!root.isConnected) return clearInterval(rateTimer); if (S.rate !== 1) apply(); }, 1500);
+  const mb = root.querySelector('[data-v=mirror]');
+  if (mb) mb.onclick = () => toggleMirror(root);
+  root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRate(root, +b.dataset.rate));
+}
+function toggleMirror(root) {
+  S.mirror = !S.mirror; save();
+  root.querySelectorAll('.video-box').forEach(v => v.classList.toggle('mirror', S.mirror));
+  const mb = root.querySelector('[data-v=mirror]'); if (mb) mb.classList.toggle('on', S.mirror);
+}
+function setRate(root, r) {
+  S.rate = r; save(); ytCmd(root, 'setPlaybackRate', [r]);
+  root.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', +x.dataset.rate === r));
+}
+const nextRate = () => RATES[(RATES.indexOf(S.rate) + 1) % RATES.length];
 let activeKey = null;
 function modal(html, { onClose } = {}) {
   if (activeKey) document.removeEventListener('keydown', activeKey);
   modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
   const close = () => { modalRoot.innerHTML = ''; document.removeEventListener('keydown', onKey); activeKey = null; onClose && onClose(); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
+  const onKey = e => {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+    if (e.key === 'Escape') close();
+    const r = modalRoot.querySelector('.modal');
+    if (r && r.querySelector('iframe.yt')) { if (e.key === 'm') toggleMirror(r); if (e.key === 's') setRate(r, nextRate()); }
+  };
   activeKey = onKey;
   document.addEventListener('keydown', onKey);
   modalRoot.querySelector('.modal-backdrop').onclick = e => { if (e.target.classList.contains('modal-backdrop')) close(); };
@@ -502,31 +591,39 @@ function openNode(ci, bi, i, tab = 0) {
   const c = DATA[ci], b = c.biomes[bi], n = b.nodes[i];
   const vids = [{ label: 'Demo', id: n.v }].concat((n.tut || []).map((t, k) => ({ label: (n.tut.length > 1 ? `Lesson ${k + 1}` : 'Lesson'), id: t[0] })));
   const cur = vids[tab] || vids[0];
-  const done = isDone(n.id), ro = !biomeUnlocked(ci, bi);
+  const done = isDone(n.id), ro = !biomeUnlocked(ci, bi), st = starsOf(n.id), fade = fadeLevel(n.id);
   const m = modal(`
     <div class="modal-head"><div><div class="kicker">${esc(b.name)} · Move ${i + 1} of ${b.nodes.length}</div><h2>${esc(n.t)}</h2></div>
       <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
     ${vids.length > 1 ? `<div class="tabs">${vids.map((v, k) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${v.label}</button>`).join('')}</div>` : ''}
-    <div class="video-box"><iframe src="${embed(cur.id)}" title="${esc(n.t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    ${fade ? `<div class="fade-note">&#8635; The Stillness is creeping back into this move. Practice it, then tap your rating to bring the color back.</div>` : ''}
+    ${videoHTML(cur.id, n.t)}
+    <div class="notes"><textarea id="note" rows="1" placeholder="Notes: what clicked, what to work on" ${ro ? 'disabled' : ''}>${esc(S.notes[n.id] || '')}</textarea></div>
     <div class="modal-foot">
       <button class="btn small" data-act="prev" ${i === 0 ? 'disabled' : ''}>&#8592; Prev</button>
       <button class="btn small" data-act="next" ${i === b.nodes.length - 1 ? 'disabled' : ''}>Next &#8594;</button>
       <a href="https://www.youtube.com/watch?v=${cur.id}" target="_blank" rel="noopener">Open on YouTube</a>
       <div class="spacer"></div>
-      ${ro ? `<span class="muted">&#128274; Exploring. Unlock ${esc(b.name)} to record progress.</span>` : `<button class="btn ${done ? '' : 'learned'}" data-act="learn">${done ? 'Learned &#10003; (undo)' : 'Mark learned'}</button>`}
+      ${ro ? `<span class="muted">&#128274; Exploring. Unlock ${esc(b.name)} to record progress.</span>` : `<div class="rate">${[1, 2, 3].map(k => `<button class="btn small star ${st >= k ? 'on' : ''}" data-star="${k}" title="${STAR_LABELS[k]}">${'&#9733;'.repeat(k)} ${STAR_LABELS[k]}</button>`).join('')}${st ? `<button class="linkbtn" data-star="0">clear</button>` : ''}</div>`}
     </div>`, { onClose: render });
+  wireVideo(m.root);
+  const note = m.root.querySelector('#note');
+  note.oninput = () => { const v = note.value.trim(); if (v) S.notes[n.id] = note.value; else delete S.notes[n.id]; save(); };
   m.root.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => openNode(ci, bi, i, +t.dataset.tab));
   m.root.querySelector('[data-act=prev]').onclick = () => openNode(ci, bi, i - 1);
   m.root.querySelector('[data-act=next]').onclick = () => openNode(ci, bi, i + 1);
-  if (!ro) m.root.querySelector('[data-act=learn]').onclick = () => {
-    if (done) { delete S.done[n.id]; save(); render(); return openNode(ci, bi, i, tab); }
-    S.done[n.id] = true; save(); render(); toast(`+${XP_MOVE} XP`);
+  if (!ro) m.root.querySelectorAll('[data-star]').forEach(btn => btn.onclick = () => {
+    const k = +btn.dataset.star, before = st;
+    setStars(n.id, k); render();
+    if (k === 0) return openNode(ci, bi, i, tab);
+    if (before) { toast(k > before ? `${STAR_LABELS[k]}! +${5 * (k - before)} XP` : fade ? 'Color restored.' : 'Rating saved.'); return openNode(ci, bi, i, tab); }
+    toast(`+${XP_MOVE + 5 * (k - 1)} XP`);
     const nextOpen = b.nodes.findIndex((x, k) => k > i && !isDone(x.id));
     const anyLeft = b.nodes.findIndex(x => !isDone(x.id));
     if (nextOpen >= 0) openNode(ci, bi, nextOpen);
     else if (anyLeft >= 0) openNode(ci, bi, anyLeft);
     else { m.close(); toast(`All moves learned. The boss of ${b.name} awaits.`); }
-  };
+  });
 }
 function openBoss(ci, bi, ph) {
   const c = DATA[ci], b = c.biomes[bi], boss = b.boss;
@@ -538,7 +635,7 @@ function openBoss(ci, bi, ph) {
     <div class="modal-head">${portrait}<div><div class="kicker">${kicker}${boss.phases.length > 1 ? ` · Phase ${ph + 1} of ${boss.phases.length}` : ''}</div><h2>${esc(boss.name)}</h2><div class="muted" style="margin-top:4px">${esc(p.t)}</div></div>
       <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
     ${boss.phases.length > 1 ? `<div class="tabs">${boss.phases.map((x, k) => `<button class="tab ${k === ph ? 'on' : ''} ${isDone('boss:' + x.id) ? 'done' : ''}" data-ph="${k}">Phase ${k + 1}</button>`).join('')}</div>` : ''}
-    <div class="video-box"><iframe src="${embed(p.v)}" title="${esc(p.t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    ${videoHTML(p.v, p.t)}
     <div class="modal-foot">
       <a href="https://www.youtube.com/watch?v=${p.v}" target="_blank" rel="noopener">Open on YouTube</a>
       <div class="spacer"></div>
@@ -548,10 +645,11 @@ function openBoss(ci, bi, ph) {
     const code = { warden: { greenreach: 'boss-grove-warden', tidewild: 'boss-tide-warden', stormspire: 'boss-storm-warden' }[c.id], final: 'boss-aurex' }[boss.kind];
     loadArt(code, true).then(url => { const el = $('#bossart'); if (url && el) { el.src = url; el.style.display = 'block'; } });
   }
+  wireVideo(m.root);
   m.root.querySelectorAll('[data-ph]').forEach(t => t.onclick = () => openBoss(ci, bi, +t.dataset.ph));
   if (!ro) m.root.querySelector('[data-act=clear]').onclick = () => {
     if (done) { delete S.done['boss:' + p.id]; delete S.freed[b.id]; save(); render(); return openBoss(ci, bi, ph); }
-    S.done['boss:' + p.id] = true; toast(`+${XP_PHASE} XP`);
+    S.done['boss:' + p.id] = true; touch('boss:' + p.id); toast(`+${XP_PHASE} XP`);
     if (boss.phases.every(x => isDone('boss:' + x.id))) { S.freed[b.id] = true; save(); render(); victory(ci, bi); }
     else { save(); render(); openBoss(ci, bi); }
   };
@@ -613,6 +711,204 @@ function openSettings() {
     if (!confirm('Erase all progress? This cannot be undone.')) return;
     S = fresh(); save(); modalRoot.innerHTML = ''; go('title');
   };
+}
+
+
+/* ---------------- practice hub ---------------- */
+function openPracticeHub() {
+  const inArea = view.screen === 'biome' ? DATA[view.ci].biomes[view.bi] : null;
+  const areaMoves = inArea ? MOVES.filter(x => x.ci === view.ci && x.bi === view.bi && !x.boss) : [];
+  const areaLearned = areaMoves.filter(x => isDone(x.key));
+  const learned = learnedMoves(), fading = fadingMoves();
+  const opt = (id, label, list) => list.length ? `<button class="btn" data-train="${id}">${label} <span class="muted">(${list.length})</span></button>` : '';
+  const m = modal(`
+    <div class="modal-head"><div><div class="kicker">Practice</div><h2>Train hands-free</h2>
+      <div class="muted" style="margin-top:4px">Each demo loops for the time you pick, then the next one starts on its own. Space skips ahead, P pauses.</div></div>
+      <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
+    <div class="settings-body">
+      <div class="settings-row"><label>Time per move</label>${[30, 45, 60, 90, 120].map(t => `<button class="tab ${S.trainSecs === t ? 'on' : ''}" data-secs="${t}">${t < 60 ? t + ' s' : t / 60 + ' min'}</button>`).join('')}</div>
+      <div class="settings-row"><label for="cue">Sound cue</label><input id="cue" type="checkbox" ${S.cue ? 'checked' : ''}><span class="muted">Beeps for the last 3 seconds and when the move changes, so you can keep your eyes off the screen.</span></div>
+      <div class="settings-row"><label for="shuf">Shuffle</label><input id="shuf" type="checkbox"><span class="muted">Mix up the order.</span></div>
+      <div class="train-opts">
+        ${inArea ? opt('area', `All of ${esc(inArea.name)}`, areaMoves) + opt('arealearned', `Learned in ${esc(inArea.name)}`, areaLearned) : ''}
+        ${opt('learned', 'Everything you know', learned)}
+        ${opt('fading', '&#8635; Fading moves', fading)}
+        ${!inArea && !learned.length ? '<span class="muted">Open an area to train its moves, or learn a few moves first.</span>' : ''}
+      </div>
+      <hr class="sep">
+      <div class="settings-row"><label>Flow combos</label>${combosUnlocked() ? `<button class="btn" data-act="combos">Open the Flow Weaver &#8594;</button><span class="muted">${S.combos || 0} flowed so far</span>` : `<span class="muted">&#128274; Free the Grove Warden to unlock combos: chains of moves you know, trained back to back.</span>`}</div>
+      <div class="settings-row"><label>Streak</label><span>&#128293; ${streak()} practice day${streak() === 1 ? '' : 's'} in a row. One rest day between sessions won't break it.</span></div>
+    </div>`);
+  const r = m.root;
+  r.querySelectorAll('[data-secs]').forEach(b => b.onclick = () => { S.trainSecs = +b.dataset.secs; save(); r.querySelectorAll('[data-secs]').forEach(x => x.classList.toggle('on', x === b)); });
+  r.querySelector('#cue').onchange = e => { S.cue = e.target.checked; save(); };
+  const lists = { area: areaMoves, arealearned: areaLearned, learned, fading };
+  r.querySelectorAll('[data-train]').forEach(b => b.onclick = () => {
+    let list = lists[b.dataset.train].slice();
+    if (r.querySelector('#shuf').checked) list.sort(() => Math.random() - 0.5);
+    unlockAudio(); modalRoot.innerHTML = '';
+    startTraining(list, b.textContent.replace(/\s*\(\d+\)$/, '').trim());
+  });
+  const cb = r.querySelector('[data-act=combos]'); if (cb) cb.onclick = () => { modalRoot.innerHTML = ''; go('combos', { back: snapshotView() }); };
+}
+const snapshotView = () => Object.assign({}, view);
+
+/* ---------------- hands-free training ---------------- */
+let trainTimer = null, trainKey = null, audioCtx = null;
+function unlockAudio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) { audioCtx = null; } }
+function beep(freq = 880, dur = 0.12, vol = 0.18) {
+  if (!S.cue || !audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+  o.frequency.value = freq; o.type = 'sine'; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + dur);
+}
+function startTraining(list, label, extra = {}) {
+  if (!list.length) return toast('Nothing to train here yet.');
+  go('train', Object.assign({ list, label, i: 0, back: snapshotView(), practiced: [], started: Date.now() }, extra));
+}
+function stopTraining() {
+  clearInterval(trainTimer); trainTimer = null;
+  if (trainKey) { document.removeEventListener('keydown', trainKey); trainKey = null; }
+}
+function renderTrain() {
+  stopTraining();
+  const v = view, it = v.list[v.i], total = v.secs || S.trainSecs;
+  let left = total, paused = false, lastWhole = total;
+  const loc = DATA[it.ci].biomes[it.bi];
+  app.innerHTML = `<div class="screen train-screen">
+    <div class="train-head">
+      <div><div class="kicker">${esc(v.label)} · Move ${v.i + 1} of ${v.list.length}</div>
+      <h2>${esc(it.m.t)}</h2><div class="muted">${esc(loc.name)}${isDone(it.key) && !it.boss ? ' · ' + starStr(starsOf(it.key)) : ''}</div></div>
+      <div class="spacer"></div><div class="count"><b id="secs">${left}</b><span>sec</span></div>
+    </div>
+    <div class="train-stage">${videoHTML(it.m.v, it.m.t, 'train-video')}</div>
+    <div class="bar train-bar"><i id="tbar" style="width:0%"></i></div>
+    <div class="train-ctl">
+      <button class="btn" data-t="prev" ${v.i === 0 ? 'disabled' : ''}>&#8592; Prev</button>
+      <button class="btn" data-t="pause">Pause (P)</button>
+      <button class="btn primary" data-t="next">${v.i + 1 < v.list.length ? 'Next (Space)' : 'Finish (Space)'} &#8594;</button>
+      <button class="btn" data-t="end">End (Esc)</button>
+    </div></div>`;
+  const root = app.querySelector('.screen');
+  wireVideo(root);
+  const secsEl = $('#secs'), bar = $('#tbar'), pauseBtn = root.querySelector('[data-t=pause]');
+  const advance = (dir) => {
+    const spent = total - left;
+    if (spent >= Math.min(10, total / 2)) { touch(it.key); if (!v.practiced.includes(it.key)) v.practiced.push(it.key); save(); }
+    const ni = v.i + dir;
+    if (ni >= v.list.length) return finishTraining();
+    if (ni < 0) return;
+    v.i = ni; renderTrain();
+  };
+  const togglePause = () => { paused = !paused; pauseBtn.textContent = paused ? 'Resume (P)' : 'Pause (P)'; ytCmd(root, paused ? 'pauseVideo' : 'playVideo'); };
+  root.querySelector('[data-t=prev]').onclick = () => advance(-1);
+  root.querySelector('[data-t=next]').onclick = () => advance(1);
+  pauseBtn.onclick = togglePause;
+  root.querySelector('[data-t=end]').onclick = () => finishTraining();
+  trainKey = e => {
+    if (modalRoot.innerHTML) return;
+    if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); advance(1); }
+    else if (e.key === 'ArrowLeft') advance(-1);
+    else if (e.key === 'p' || e.key === 'P') togglePause();
+    else if (e.key === 'm' || e.key === 'M') toggleMirror(root);
+    else if (e.key === 's' || e.key === 'S') setRate(root, nextRate());
+    else if (e.key === 'Escape') finishTraining();
+  };
+  document.addEventListener('keydown', trainKey);
+  trainTimer = setInterval(() => {
+    if (paused) return;
+    left = Math.max(0, left - 0.25);
+    const whole = Math.ceil(left);
+    if (whole !== lastWhole) { lastWhole = whole; secsEl.textContent = whole; if (whole <= 3 && whole > 0) beep(660, 0.09); }
+    bar.style.width = ((1 - left / total) * 100).toFixed(1) + '%';
+    if (left <= 0) { beep(990, 0.35, 0.25); advance(1); }
+  }, 250);
+}
+function finishTraining() {
+  const v = view; stopTraining();
+  if (v.practiced.length) markDay(); save();
+  const mins = Math.max(1, Math.round((Date.now() - v.started) / 60000));
+  const rows = v.list.filter((x, k, a) => a.findIndex(y => y.key === x.key) === k).map(x => {
+    const can = !x.boss && biomeUnlocked(x.ci, x.bi), st = starsOf(x.key);
+    return `<div class="sum-row"><span class="${v.practiced.includes(x.key) ? '' : 'muted'}">${esc(x.m.t)}</span><span class="spacer"></span>
+      ${can ? [1, 2, 3].map(k => `<button class="tab star ${st >= k ? 'on' : ''}" data-key="${x.key}" data-star="${k}" title="${STAR_LABELS[k]}">${'&#9733;'.repeat(k)}</button>`).join('') : x.boss ? '<span class="muted">boss phase</span>' : '<span class="muted">&#128274; locked</span>'}</div>`;
+  }).join('');
+  const m = modal(`
+    <div class="modal-head"><div><div class="kicker">Session complete</div><h2>${v.practiced.length} move${v.practiced.length === 1 ? '' : 's'} practiced in about ${mins} min</h2>
+      <div class="muted" style="margin-top:4px">Rate any move you can now do. ${streak() > 1 ? `&#128293; ${streak()}-day streak.` : ''}</div></div>
+      <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
+    ${v.combo ? `<div class="combo-done"><span>Did the whole chain flow back to back?</span><button class="btn primary" data-act="flowed">Yes, it flowed (+${XP_COMBO} XP)</button></div>` : ''}
+    <div class="sum-list">${rows}</div>
+    <div class="modal-foot"><div class="spacer"></div><button class="btn primary" data-act="done">Done</button></div>`, { onClose: () => go(v.back.screen, v.back) });
+  m.root.querySelectorAll('[data-star]').forEach(b => b.onclick = () => {
+    const key = b.dataset.key, k = +b.dataset.star; setStars(key, starsOf(key) === k ? k - 1 : k);
+    m.root.querySelectorAll(`[data-key="${key}"]`).forEach(x => x.classList.toggle('on', +x.dataset.star <= starsOf(key)));
+  });
+  const fl = m.root.querySelector('[data-act=flowed]');
+  if (fl) fl.onclick = () => { S.combos = (S.combos || 0) + 1; markDay(); save(); toast(`Combo flowed! +${XP_COMBO} XP`); fl.disabled = true; fl.textContent = 'Recorded'; };
+  m.root.querySelector('[data-act=done]').onclick = m.close;
+}
+
+/* ---------------- flow combos ---------------- */
+const tagsOf = x => x.m.tg || {};
+function linkScore(a, b) {
+  const A = tagsOf(a), B = tagsOf(b); let sc = 0;
+  const share = k => (A[k] || []).filter(v => (B[k] || []).includes(v));
+  sc += share('plane').length * 2;
+  sc += share('rot').filter(r => r === 'Rolling away' || r === 'Rolling towards').length;
+  if ((A.tech || [])[0] !== (B.tech || [])[0]) sc += 1;
+  return sc;
+}
+function linkText(a, b) {
+  const A = tagsOf(a), B = tagsOf(b), parts = [];
+  const pl = (A.plane || []).filter(v => (B.plane || []).includes(v))[0];
+  const ro = (A.rot || []).filter(v => (B.rot || []).includes(v) && /Rolling/.test(v))[0];
+  if (pl) parts.push(pl.toLowerCase() + ' plane'); if (ro) parts.push(ro.toLowerCase());
+  return parts.length ? 'stays ' + parts.join(', ') : 'change of plane';
+}
+function makeCombo(len, pool) {
+  const used = new Set(); const pick = pool[Math.floor(Math.random() * pool.length)];
+  const chain = [pick]; used.add(pick.m.v);
+  while (chain.length < len) {
+    const last = chain[chain.length - 1];
+    const cands = pool.filter(x => !used.has(x.m.v)).map(x => [linkScore(last, x) + Math.random() * 0.9, x]).sort((p, q) => q[0] - p[0]);
+    if (!cands.length) break;
+    const nx = cands[Math.floor(Math.random() * Math.min(3, cands.length))][1];
+    chain.push(nx); used.add(nx.m.v);
+  }
+  return chain.map(x => x.key);
+}
+function comboSet(reroll) {
+  const pool = learnedMoves();
+  if (pool.length < 2) return [];
+  if (!reroll && S.comboSet && S.comboSet.every(c => c.every(k => isDone(k)))) return S.comboSet;
+  S.comboSet = [2, 3, 4].map(n => makeCombo(Math.min(n, pool.length), pool)); save();
+  return S.comboSet;
+}
+const byKey = k => MOVES.find(x => x.key === k);
+function renderCombos() {
+  const back = view.back || { screen: 'world' };
+  if (!combosUnlocked()) { toast('Free the Grove Warden to unlock combos.'); return go(back.screen, back); }
+  const set = comboSet(view.reroll); view.reroll = false;
+  const cards = set.map((keys, ci) => {
+    const xs = keys.map(byKey);
+    return `<div class="combo-card"><div class="combo-head"><b>Combo ${ci + 1}</b><span class="muted">${xs.length} moves</span><span class="spacer"></span><button class="btn small primary" data-combo="${ci}">Train it &#8594;</button></div>
+      ${xs.map((x, k) => `${k ? `<div class="combo-link">&#8595; ${esc(linkText(xs[k - 1], x))}</div>` : ''}
+        <div class="combo-move"><img src="https://i.ytimg.com/vi/${x.m.v}/mqdefault.jpg" alt="" loading="lazy"><div><div>${esc(x.m.t)}</div><div class="muted">${esc(DATA[x.ci].biomes[x.bi].name)}${x.boss ? '' : ' · ' + starStr(starsOf(x.key))}</div></div></div>`).join('')}
+    </div>`;
+  }).join('');
+  app.innerHTML = `<div class="screen combos-screen">
+    ${topbar({ back: true, title: 'The Flow Weaver', sub: `Chain moves you know into one flow · ${S.combos || 0} flowed` })}
+    <div class="combos-body">
+      <p class="muted combos-intro">Train each move in the chain, then try the whole thing back to back. Every combo uses only moves you've learned, and the links between them show what stays the same.</p>
+      ${set.length ? `<div class="combo-grid">${cards}</div><div style="text-align:center;margin:18px 0 40px"><button class="btn" data-act="reroll">&#8635; New combos</button></div>` : '<p class="muted">Learn at least two moves to weave a combo.</p>'}
+    </div></div>`;
+  wireTopbar(app, () => go(back.screen, back));
+  app.querySelectorAll('[data-combo]').forEach(b => b.onclick = () => {
+    unlockAudio(); const keys = set[+b.dataset.combo];
+    startTraining(keys.map(byKey), `Combo ${+b.dataset.combo + 1}`, { combo: true, secs: Math.min(S.trainSecs, 45) });
+  });
+  const rr = app.querySelector('[data-act=reroll]'); if (rr) rr.onclick = () => { view.reroll = true; renderCombos(); };
 }
 
 let lastPortrait = portrait();

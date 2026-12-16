@@ -40,6 +40,9 @@ C = [
 def mv(m):
     o = {'id': m['id'], 't': m['t'], 'v': m['v']}
     if m.get('tut'): o['tut'] = m['tut']
+    tg = m.get('tg') or {}
+    keep = {k: tg[k] for k in ('plane', 'rot', 'tech', 'type', 'hands') if tg.get(k)}
+    if keep: o['tg'] = keep
     return o
 out = []; seen = []
 for cid, name, lvl, col, biomes in C:
