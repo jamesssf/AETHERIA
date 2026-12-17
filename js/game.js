@@ -662,12 +662,11 @@ function openNode(ci, bi, i, tab = 0) {
       ${vids.length > 1 ? `<div class="tabs">${vids.map((v, k) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${v.label}</button>`).join('')}</div>` : ''}
       <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
     ${videoHTML(cur.id, n.t)}
-    <div class="modal-foot">
-      <button class="btn small" data-act="prev" ${i === 0 ? 'disabled' : ''}>&#8592; Prev</button>
-      <button class="btn small" data-act="next" ${i === b.nodes.length - 1 ? 'disabled' : ''}>Next &#8594;</button>
+    <div class="modal-foot pfoot">
+      <div class="fl"><button class="btn small" data-act="prev" ${i === 0 ? 'disabled' : ''}>&#8592; Prev</button>
+      <button class="btn small" data-act="next" ${i === b.nodes.length - 1 ? 'disabled' : ''}>Next &#8594;</button></div>
       ${vctlHTML(cur.id)}
-      <div class="spacer"></div>
-      ${ro ? `<span class="muted">&#128274; Exploring. Unlock ${esc(b.name)} to record progress.</span>` : `<div class="rate">${[1, 2, 3].map(k => `<button class="btn small star ${st >= k ? 'on' : ''}" data-star="${k}" title="${STAR_LABELS[k]}">${'&#9733;'.repeat(k)}<span class="slabel"> ${STAR_LABELS[k]}</span></button>`).join('')}${st ? `<button class="linkbtn" data-star="0">clear</button>` : ''}</div>`}
+      <div class="fr">${ro ? `<span class="muted">&#128274; Exploring. Unlock ${esc(b.name)} to record progress.</span>` : `<div class="rate">${[1, 2, 3].map(k => `<button class="btn small star ${st >= k ? 'on' : ''}" data-star="${k}" title="${STAR_LABELS[k]}">${'&#9733;'.repeat(k)}<span class="slabel"> ${STAR_LABELS[k]}</span></button>`).join('')}${st ? `<button class="linkbtn" data-star="0">clear</button>` : ''}</div>`}</div>
     </div>`, { onClose: render, cls: 'player' });
   wireVideo(m.root);
   m.root.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => openNode(ci, bi, i, +t.dataset.tab));
@@ -697,10 +696,10 @@ function openBoss(ci, bi, ph) {
       ${boss.phases.length > 1 ? `<div class="tabs">${boss.phases.map((x, k) => `<button class="tab ${k === ph ? 'on' : ''} ${isDone('boss:' + x.id) ? 'done' : ''}" data-ph="${k}">Phase ${k + 1}</button>`).join('')}</div>` : ''}
       <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
     ${videoHTML(p.v, p.t)}
-    <div class="modal-foot">
+    <div class="modal-foot pfoot">
+      <div class="fl"></div>
       ${vctlHTML(p.v)}
-      <div class="spacer"></div>
-      ${ro ? `<span class="muted">&#128274; Exploring. ${biomeUnlocked(ci, bi) ? `Learn all ${b.nodes.length} moves here` : `Unlock ${esc(b.name)}`} to fight this boss.</span>` : `<button class="btn ${done ? '' : 'learned'}" data-act="clear">${done ? 'Cleared &#10003; (undo)' : boss.phases.length > 1 ? 'Phase cleared' : 'Defeat the boss'}</button>`}
+      <div class="fr">${ro ? `<span class="muted">&#128274; Exploring. ${biomeUnlocked(ci, bi) ? `Learn all ${b.nodes.length} moves here` : `Unlock ${esc(b.name)}`} to fight this boss.</span>` : `<button class="btn ${done ? '' : 'learned'}" data-act="clear">${done ? 'Cleared &#10003; (undo)' : boss.phases.length > 1 ? 'Phase cleared' : 'Defeat the boss'}</button>`}</div>
     </div>`, { onClose: render, cls: 'player' });
   if (boss.kind !== 'knot') {
     const code = { warden: { greenreach: 'boss-grove-warden', tidewild: 'boss-tide-warden', stormspire: 'boss-storm-warden' }[c.id], final: 'boss-aurex' }[boss.kind];
@@ -742,7 +741,8 @@ function openSettings() {
     <div class="settings-body">
       <div class="settings-row"><label for="sname">Name</label><input id="sname" type="text" maxlength="24" value="${esc(S.name)}"></div>
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
-      <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><span class="muted">Calm background music, made fresh as it plays.</span></div>
+      <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><span class="muted">Calm background music for practice.</span></div>
+      <div class="settings-row"><label>Remote test</label><span class="muted">Press any button on your remote: <b id="lastkey" style="color:var(--gold)">${Remote.lastKey || 'nothing yet'}</b></span></div>
       <div class="settings-row"><label for="lite">Lite mode</label><input id="lite" type="checkbox" ${liteOn() ? 'checked' : ''}><span class="muted">For TV sticks and slower devices: no blur or background animation, so videos play smoothly. ${S.lite === null ? '(Set automatically for this device.)' : ''}</span></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
@@ -1111,68 +1111,19 @@ function boatSVG() {
 applyLite();
 /* ---------------- focus music: a calm, slowly changing ambient piece, generated in the browser ---------------- */
 const Music = (() => {
-  let ctx = null, master = null, wet = null, timer = null, plucker = null, playing = false, step = 0;
-  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-  // Am9, Fmaj7, Cmaj9, G6sus: slow, open and unresolved, so it sits in the background.
-  const CHORDS = [[45, 57, 60, 64, 67, 71], [41, 57, 60, 64, 65, 69], [48, 55, 59, 62, 64, 67], [43, 55, 59, 62, 64, 69]];
-  const PENTA = [69, 72, 74, 76, 79, 81, 84];
-  const CHORD_SECS = 11;
-  function setup() {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
-    master = ctx.createGain(); master.gain.value = 0;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.3;
-    const delay = ctx.createDelay(2); delay.delayTime.value = 0.46;
-    const fb = ctx.createGain(); fb.gain.value = 0.38;
-    wet = ctx.createGain(); wet.gain.value = 0.32;
-    delay.connect(fb).connect(delay); delay.connect(wet).connect(lp);
-    master.connect(lp); master.connect(delay); lp.connect(ctx.destination);
+  // A pre-rendered 3-minute loop: playing a file is far lighter than generating sound live, so it stays smooth on TV sticks.
+  const el = new Audio('audio/focus.mp3');
+  el.loop = true; el.preload = 'auto';
+  let playing = false, fade = null;
+  const level = () => Math.min(1, 0.9 * (S.musicVol ?? 0.5));
+  function ramp(to, ms, done) {
+    clearInterval(fade); const from = el.volume, t0 = performance.now();
+    fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); el.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fade); done && done(); } }, 50);
   }
-  function pad(chord, t) {
-    const lite = liteOn(), dur = CHORD_SECS + 5;
-    chord.forEach((m, k) => {
-      const g = ctx.createGain(), v = (k === 0 ? 0.11 : 0.055) / (lite ? 0.8 : 1);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 3.5);
-      g.gain.setValueAtTime(v, t + dur - 5); g.gain.linearRampToValueAtTime(0, t + dur);
-      g.connect(master);
-      (lite ? [0] : [-5, 5]).forEach(det => {
-        const o = ctx.createOscillator(); o.type = k === 0 ? 'sine' : 'triangle';
-        o.frequency.value = hz(m); o.detune.value = det; o.connect(g); o.start(t); o.stop(t + dur + 0.1);
-      });
-    });
-  }
-  function pluck() {
-    if (!playing) return;
-    const t = ctx.currentTime + 0.05, m = PENTA[Math.floor(Math.random() * PENTA.length)];
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sine'; o.frequency.value = hz(m);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + 2.6);
-    o.connect(g).connect(master); o.start(t); o.stop(t + 2.7);
-    plucker = setTimeout(pluck, 1800 + Math.random() * 3200);
-  }
-  function tick() {
-    if (!playing) return;
-    pad(CHORDS[step++ % CHORDS.length], ctx.currentTime + 0.05);
-    timer = setTimeout(tick, CHORD_SECS * 1000);
-  }
-  const level = () => 0.9 * (S.musicVol ?? 0.5);
-  function start() {
-    try {
-      if (!ctx) setup();
-      ctx.resume();
-      if (playing) return;
-      playing = true;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setTargetAtTime(level(), ctx.currentTime, 1.5);
-      tick(); plucker = setTimeout(pluck, 4000);
-    } catch (e) { playing = false; }
-  }
-  function stop() {
-    if (!ctx || !playing) return;
-    playing = false; clearTimeout(timer); clearTimeout(plucker);
-    master.gain.setTargetAtTime(0, ctx.currentTime, 0.6);
-  }
-  function setVolume() { if (ctx && playing) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.2); }
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (playing) ctx.resume(); });
+  function start() { if (playing) return; playing = true; el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
+  function stop() { if (!playing) return; playing = false; ramp(0, 600, () => el.pause()); }
+  function setVolume() { if (playing) { clearInterval(fade); el.volume = level(); } }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) el.pause(); else if (playing) el.play().catch(() => {}); });
   return { start, stop, setVolume, get playing() { return playing; } };
 })();
 // Browsers only allow sound after a click or key press, so start on the first one.
@@ -1237,9 +1188,14 @@ const Remote = (() => {
     const b = sc.querySelector('[data-act=back]') || sc.querySelector('[data-act=skip]') || sc.querySelector('[data-t=end]');
     if (b) press(b);
   }
-  const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+  // Remotes report the D-pad in several ways: modern key names, older names, or only key codes (Android D-pad codes 19-23).
+  const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Up: 'up', Down: 'down', Left: 'left', Right: 'right' };
+  const CODES = { 38: 'up', 40: 'down', 37: 'left', 39: 'right', 19: 'up', 20: 'down', 21: 'left', 22: 'right' };
+  let lastKey = '';
   document.addEventListener('keydown', e => {
-    const dir = KEYS[e.key];
+    lastKey = `${e.key || '?'} (code ${e.keyCode})`;
+    const lk = document.getElementById('lastkey'); if (lk) lk.textContent = lastKey;
+    const dir = KEYS[e.key] || CODES[e.keyCode];
     const a = document.activeElement, typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type === 'text'));
     const isBack = e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 4 || e.keyCode === 10009 || (e.key === 'Backspace' && !typing);
     if (dir) {
@@ -1252,7 +1208,7 @@ const Remote = (() => {
       return move(dir);
     }
     if (isBack) { e.preventDefault(); return back(); }
-    if ((e.key === 'Enter' || e.keyCode === 23) && on) {
+    if ((e.key === 'Enter' || e.key === 'Select' || e.key === 'Accept' || e.keyCode === 13 || e.keyCode === 23 || e.keyCode === 66) && on) {
       const t = document.activeElement;
       if (t && t !== document.body && !(t.tagName === 'INPUT' && t.type === 'text')) { e.preventDefault(); e.stopPropagation(); press(t); }
     }
@@ -1267,7 +1223,7 @@ const Remote = (() => {
     history.pushState({ g: 1 }, '');
     addEventListener('popstate', () => { history.pushState({ g: 1 }, ''); back(); });
   } catch (e) { /* not available */ }
-  return { get on() { return on; } };
+  return { get on() { return on; }, get lastKey() { return lastKey; } };
 })();
 
 let lastPortrait = portrait();

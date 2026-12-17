@@ -258,7 +258,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ytlink { color: var(--ink-dim); font-size: 13px; margin-left: 4px; text-decoration: none; }
 .ytlink:hover { color: var(--ink); }
 .iconbtn.off { opacity: .5; }
-@media (max-width: 1100px) { .slabel { display: none; } }
+
 .train-screen .train-stage .video-box.train-video { width: min(100%, calc((100vh - 230px) * 16 / 9)); }
 .train-ctl .vctl { margin-left: 12px; }
 
@@ -267,3 +267,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .kb .kbfocus:not(g) { outline: 4px solid var(--gold) !important; outline-offset: 3px; box-shadow: 0 0 0 8px rgba(242,196,107,.25), 0 0 30px rgba(242,196,107,.5) !important; }
 .kb g.kbfocus .ring { transform: scale(1.22); filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 16px rgba(242,196,107,.95)); }
 .kb .card.kbfocus { transform: translateY(-4px) scale(1.03); }
+
+.modal.player .pfoot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.pfoot .fl { display: flex; gap: 14px; justify-content: flex-start; }
+.pfoot .fr { display: flex; justify-content: flex-end; }
+.pfoot .vctl { justify-content: center; }
+.pfoot .rate { flex-wrap: nowrap; }
+@media (max-width: 1000px) {
+  .modal.player .pfoot { grid-template-columns: 1fr 1fr; }
+  .pfoot .vctl { grid-column: 1 / -1; grid-row: 2; }
+  .pfoot .btn.small, .pfoot .tab { font-size: 13px; padding: 7px 10px; }
+}
