@@ -60,7 +60,7 @@ function tokenSVG([nx, ny], k = 1) {
 const RANKS = [[0, 'Apprentice'], [400, 'Spinner'], [1000, 'Weaver'], [1800, 'Flowkeeper'], [2400, 'Dragon Dancer']];
 
 /* ---------------- state ---------------- */
-const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false,
+const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false, music: true, musicVol: 0.5,
   stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60, lite: null });
 let S = load();
 let view = { screen: 'title' };
@@ -272,12 +272,14 @@ function topbar({ back, title, sub, extra = '' }) {
     <span class="chip streak" title="Practice days in a row (one rest day is fine)">&#128293; ${streak()}</span>
     <button class="chip explore ${S.explore ? 'on' : ''}" data-act="explore" title="Look inside locked areas without unlocking them">&#128065; Explore ${S.explore ? 'on' : 'off'}</button>
     <button class="btn small primary" data-act="practice">Practice${fadingMoves().length ? ` · ${fadingMoves().length} fading` : ''}</button>
+    <button class="iconbtn ${S.music ? '' : 'off'}" data-act="music" aria-label="Music" title="Focus music ${S.music ? 'on' : 'off'}">${S.music ? '&#9835;' : '&#9834;'}</button>
     <button class="iconbtn" data-act="settings" aria-label="Settings">&#9881;</button>
   </div>`;
 }
 function wireTopbar(root, backFn) {
   const b = root.querySelector('[data-act=back]'); if (b) b.onclick = backFn;
   root.querySelector('[data-act=settings]').onclick = openSettings;
+  const mu = root.querySelector('[data-act=music]'); if (mu) mu.onclick = toggleMusic;
   const pr = root.querySelector('[data-act=practice]'); if (pr) pr.onclick = openPracticeHub;
   const ex = root.querySelector('[data-act=explore]');
   if (ex) ex.onclick = () => { S.explore = !S.explore; save(); render(); toast(S.explore ? 'Explore on: you can look inside locked areas. Locks stay until you earn them.' : 'Explore off.'); };
@@ -597,10 +599,13 @@ const embed = id => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mut
 const RATES = [1, 0.5, 0.25];
 let rateTimer = null;
 function videoHTML(id, title, cls = '') {
-  return `<div class="video-box ${cls} ${S.mirror ? 'mirror' : ''}"><iframe class="yt" src="${embed(id)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
-    <div class="vctl">
+  return `<div class="vwrap"><div class="video-box ${cls} ${S.mirror ? 'mirror' : ''}"><iframe class="yt" src="${embed(id)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div></div>`;
+}
+function vctlHTML(id) {
+  return `<div class="vctl">
       <button class="tab ${S.mirror ? 'on' : ''}" data-v="mirror" title="Flip left and right (M)">&#8644; Mirror</button>
-      ${RATES.map(r => `<button class="tab ${S.rate === r ? 'on' : ''}" data-rate="${r}" title="Playback speed (S)">${r === 1 ? 'Normal' : r === 0.5 ? '&#189; speed' : '&#188; speed'}</button>`).join('')}
+      ${RATES.map(r => `<button class="tab ${S.rate === r ? 'on' : ''}" data-rate="${r}" title="Playback speed (S)">${r === 1 ? '1&times;' : r === 0.5 ? '&#189;&times;' : '&#188;&times;'}</button>`).join('')}
+      ${id ? `<a class="ytlink" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener" title="Open on YouTube">YouTube &#8599;</a>` : ''}
     </div>`;
 }
 function ytCmd(root, func, args = []) {
@@ -629,9 +634,9 @@ function setRate(root, r) {
 }
 const nextRate = () => RATES[(RATES.indexOf(S.rate) + 1) % RATES.length];
 let activeKey = null;
-function modal(html, { onClose } = {}) {
+function modal(html, { onClose, cls = '' } = {}) {
   if (activeKey) document.removeEventListener('keydown', activeKey);
-  modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div></div>`;
   document.documentElement.classList.toggle('video-on', !!modalRoot.querySelector('iframe'));
   const close = () => { modalRoot.innerHTML = ''; document.documentElement.classList.remove('video-on'); document.removeEventListener('keydown', onKey); activeKey = null; onClose && onClose(); };
   const onKey = e => {
@@ -652,22 +657,18 @@ function openNode(ci, bi, i, tab = 0) {
   const cur = vids[tab] || vids[0];
   const done = isDone(n.id), ro = !biomeUnlocked(ci, bi), st = starsOf(n.id), fade = fadeLevel(n.id);
   const m = modal(`
-    <div class="modal-head"><div><div class="kicker">${esc(b.name)} · Move ${i + 1} of ${b.nodes.length}</div><h2>${esc(n.t)}</h2></div>
+    <div class="modal-head"><div class="headtext"><div class="kicker">${esc(b.name)} · Move ${i + 1} of ${b.nodes.length}${fade ? ' · <span class="fading">&#8635; fading: practice and re-rate</span>' : ''}</div><h2>${esc(n.t)}</h2></div>
+      ${vids.length > 1 ? `<div class="tabs">${vids.map((v, k) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${v.label}</button>`).join('')}</div>` : ''}
       <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
-    ${vids.length > 1 ? `<div class="tabs">${vids.map((v, k) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${v.label}</button>`).join('')}</div>` : ''}
-    ${fade ? `<div class="fade-note">&#8635; The Stillness is creeping back into this move. Practice it, then tap your rating to bring the color back.</div>` : ''}
     ${videoHTML(cur.id, n.t)}
-    <div class="notes"><textarea id="note" rows="1" placeholder="Notes: what clicked, what to work on" ${ro ? 'disabled' : ''}>${esc(S.notes[n.id] || '')}</textarea></div>
     <div class="modal-foot">
       <button class="btn small" data-act="prev" ${i === 0 ? 'disabled' : ''}>&#8592; Prev</button>
       <button class="btn small" data-act="next" ${i === b.nodes.length - 1 ? 'disabled' : ''}>Next &#8594;</button>
-      <a href="https://www.youtube.com/watch?v=${cur.id}" target="_blank" rel="noopener">Open on YouTube</a>
+      ${vctlHTML(cur.id)}
       <div class="spacer"></div>
-      ${ro ? `<span class="muted">&#128274; Exploring. Unlock ${esc(b.name)} to record progress.</span>` : `<div class="rate">${[1, 2, 3].map(k => `<button class="btn small star ${st >= k ? 'on' : ''}" data-star="${k}" title="${STAR_LABELS[k]}">${'&#9733;'.repeat(k)} ${STAR_LABELS[k]}</button>`).join('')}${st ? `<button class="linkbtn" data-star="0">clear</button>` : ''}</div>`}
-    </div>`, { onClose: render });
+      ${ro ? `<span class="muted">&#128274; Exploring. Unlock ${esc(b.name)} to record progress.</span>` : `<div class="rate">${[1, 2, 3].map(k => `<button class="btn small star ${st >= k ? 'on' : ''}" data-star="${k}" title="${STAR_LABELS[k]}">${'&#9733;'.repeat(k)}<span class="slabel"> ${STAR_LABELS[k]}</span></button>`).join('')}${st ? `<button class="linkbtn" data-star="0">clear</button>` : ''}</div>`}
+    </div>`, { onClose: render, cls: 'player' });
   wireVideo(m.root);
-  const note = m.root.querySelector('#note');
-  note.oninput = () => { const v = note.value.trim(); if (v) S.notes[n.id] = note.value; else delete S.notes[n.id]; save(); };
   m.root.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => openNode(ci, bi, i, +t.dataset.tab));
   m.root.querySelector('[data-act=prev]').onclick = () => openNode(ci, bi, i - 1);
   m.root.querySelector('[data-act=next]').onclick = () => openNode(ci, bi, i + 1);
@@ -689,17 +690,17 @@ function openBoss(ci, bi, ph) {
   if (ph === undefined) { ph = boss.phases.findIndex(p => !isDone('boss:' + p.id)); if (ph < 0) ph = 0; }
   const p = boss.phases[ph], done = isDone('boss:' + p.id), ro = !biomeUnlocked(ci, bi) || !bossUnlocked(b);
   const kicker = boss.kind === 'knot' ? `Still Knot · ${b.name}` : boss.kind === 'warden' ? `Warden of ${c.name}` : 'Final boss';
-  const portrait = boss.kind === 'knot' ? '' : `<img id="bossart" alt="" style="height:84px;display:none">`;
+  const portrait = boss.kind === 'knot' ? '' : `<img id="bossart" alt="" style="height:52px;display:none">`;
   const m = modal(`
-    <div class="modal-head">${portrait}<div><div class="kicker">${kicker}${boss.phases.length > 1 ? ` · Phase ${ph + 1} of ${boss.phases.length}` : ''}</div><h2>${esc(boss.name)}</h2><div class="muted" style="margin-top:4px">${esc(p.t)}</div></div>
+    <div class="modal-head">${portrait}<div class="headtext"><div class="kicker">${kicker}${boss.phases.length > 1 ? ` · Phase ${ph + 1} of ${boss.phases.length}` : ''}</div><h2>${esc(boss.name)} <span class="muted sub">· ${esc(p.t)}</span></h2></div>
+      ${boss.phases.length > 1 ? `<div class="tabs">${boss.phases.map((x, k) => `<button class="tab ${k === ph ? 'on' : ''} ${isDone('boss:' + x.id) ? 'done' : ''}" data-ph="${k}">Phase ${k + 1}</button>`).join('')}</div>` : ''}
       <div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
-    ${boss.phases.length > 1 ? `<div class="tabs">${boss.phases.map((x, k) => `<button class="tab ${k === ph ? 'on' : ''} ${isDone('boss:' + x.id) ? 'done' : ''}" data-ph="${k}">Phase ${k + 1}</button>`).join('')}</div>` : ''}
     ${videoHTML(p.v, p.t)}
     <div class="modal-foot">
-      <a href="https://www.youtube.com/watch?v=${p.v}" target="_blank" rel="noopener">Open on YouTube</a>
+      ${vctlHTML(p.v)}
       <div class="spacer"></div>
       ${ro ? `<span class="muted">&#128274; Exploring. ${biomeUnlocked(ci, bi) ? `Learn all ${b.nodes.length} moves here` : `Unlock ${esc(b.name)}`} to fight this boss.</span>` : `<button class="btn ${done ? '' : 'learned'}" data-act="clear">${done ? 'Cleared &#10003; (undo)' : boss.phases.length > 1 ? 'Phase cleared' : 'Defeat the boss'}</button>`}
-    </div>`, { onClose: render });
+    </div>`, { onClose: render, cls: 'player' });
   if (boss.kind !== 'knot') {
     const code = { warden: { greenreach: 'boss-grove-warden', tidewild: 'boss-tide-warden', stormspire: 'boss-storm-warden' }[c.id], final: 'boss-aurex' }[boss.kind];
     loadArt(code, true).then(url => { const el = $('#bossart'); if (url && el) { el.src = url; el.style.display = 'block'; } });
@@ -740,6 +741,7 @@ function openSettings() {
     <div class="settings-body">
       <div class="settings-row"><label for="sname">Name</label><input id="sname" type="text" maxlength="24" value="${esc(S.name)}"></div>
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
+      <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><span class="muted">Calm background music, made fresh as it plays.</span></div>
       <div class="settings-row"><label for="lite">Lite mode</label><input id="lite" type="checkbox" ${liteOn() ? 'checked' : ''}><span class="muted">For TV sticks and slower devices: no blur or background animation, so videos play smoothly. ${S.lite === null ? '(Set automatically for this device.)' : ''}</span></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
@@ -749,6 +751,8 @@ function openSettings() {
     </div>`, { onClose: render });
   const r = m.root;
   r.querySelector('#sname').onchange = e => { S.name = e.target.value.trim(); save(); };
+  r.querySelector('#mus').onchange = e => { S.music = e.target.checked; save(); if (S.music) Music.start(); else Music.stop(); };
+  r.querySelector('#musvol').oninput = e => { S.musicVol = +e.target.value; save(); Music.setVolume(); };
   r.querySelector('#lite').onchange = e => { S.lite = e.target.checked; save(); applyLite(); };
   r.querySelector('#unlock').onchange = e => { S.explore = e.target.checked; save(); };
   r.querySelector('#unlockall').onchange = e => {
@@ -855,6 +859,7 @@ function renderTrain() {
       <button class="btn" data-t="pause">Pause (P)</button>
       <button class="btn primary" data-t="next">${v.i + 1 < v.list.length ? 'Next (Space)' : 'Finish (Space)'} &#8594;</button>
       <button class="btn" data-t="end">End (Esc)</button>
+      ${vctlHTML()}
     </div></div>`;
   const root = app.querySelector('.screen');
   wireVideo(root);
@@ -1103,6 +1108,77 @@ function boatSVG() {
 }
 
 applyLite();
+/* ---------------- focus music: a calm, slowly changing ambient piece, generated in the browser ---------------- */
+const Music = (() => {
+  let ctx = null, master = null, wet = null, timer = null, plucker = null, playing = false, step = 0;
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  // Am9, Fmaj7, Cmaj9, G6sus: slow, open and unresolved, so it sits in the background.
+  const CHORDS = [[45, 57, 60, 64, 67, 71], [41, 57, 60, 64, 65, 69], [48, 55, 59, 62, 64, 67], [43, 55, 59, 62, 64, 69]];
+  const PENTA = [69, 72, 74, 76, 79, 81, 84];
+  const CHORD_SECS = 11;
+  function setup() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.3;
+    const delay = ctx.createDelay(2); delay.delayTime.value = 0.46;
+    const fb = ctx.createGain(); fb.gain.value = 0.38;
+    wet = ctx.createGain(); wet.gain.value = 0.32;
+    delay.connect(fb).connect(delay); delay.connect(wet).connect(lp);
+    master.connect(lp); master.connect(delay); lp.connect(ctx.destination);
+  }
+  function pad(chord, t) {
+    const lite = liteOn(), dur = CHORD_SECS + 5;
+    chord.forEach((m, k) => {
+      const g = ctx.createGain(), v = (k === 0 ? 0.11 : 0.055) / (lite ? 0.8 : 1);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 3.5);
+      g.gain.setValueAtTime(v, t + dur - 5); g.gain.linearRampToValueAtTime(0, t + dur);
+      g.connect(master);
+      (lite ? [0] : [-5, 5]).forEach(det => {
+        const o = ctx.createOscillator(); o.type = k === 0 ? 'sine' : 'triangle';
+        o.frequency.value = hz(m); o.detune.value = det; o.connect(g); o.start(t); o.stop(t + dur + 0.1);
+      });
+    });
+  }
+  function pluck() {
+    if (!playing) return;
+    const t = ctx.currentTime + 0.05, m = PENTA[Math.floor(Math.random() * PENTA.length)];
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = hz(m);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + 2.6);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 2.7);
+    plucker = setTimeout(pluck, 1800 + Math.random() * 3200);
+  }
+  function tick() {
+    if (!playing) return;
+    pad(CHORDS[step++ % CHORDS.length], ctx.currentTime + 0.05);
+    timer = setTimeout(tick, CHORD_SECS * 1000);
+  }
+  const level = () => 0.9 * (S.musicVol ?? 0.5);
+  function start() {
+    try {
+      if (!ctx) setup();
+      ctx.resume();
+      if (playing) return;
+      playing = true;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setTargetAtTime(level(), ctx.currentTime, 1.5);
+      tick(); plucker = setTimeout(pluck, 4000);
+    } catch (e) { playing = false; }
+  }
+  function stop() {
+    if (!ctx || !playing) return;
+    playing = false; clearTimeout(timer); clearTimeout(plucker);
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.6);
+  }
+  function setVolume() { if (ctx && playing) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.2); }
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (playing) ctx.resume(); });
+  return { start, stop, setVolume, get playing() { return playing; } };
+})();
+// Browsers only allow sound after a click or key press, so start on the first one.
+const kickMusic = () => { if (S.music) Music.start(); document.removeEventListener('pointerdown', kickMusic); document.removeEventListener('keydown', kickMusic); };
+document.addEventListener('pointerdown', kickMusic); document.addEventListener('keydown', kickMusic);
+function toggleMusic() { S.music = !S.music; save(); if (S.music) Music.start(); else Music.stop(); render(); }
+
 let lastPortrait = portrait();
 window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { lastPortrait = portrait(); if (!modalRoot.innerHTML) render(); } });
 render();
