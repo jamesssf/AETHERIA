@@ -61,7 +61,7 @@ const RANKS = [[0, 'Apprentice'], [400, 'Spinner'], [1000, 'Weaver'], [1800, 'Fl
 
 /* ---------------- state ---------------- */
 const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false,
-  stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60 });
+  stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60, lite: null });
 let S = load();
 let view = { screen: 'title' };
 function load() {
@@ -73,6 +73,12 @@ function load() {
   } catch (e) { return fresh(); }
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
+
+/* ---------------- lite mode (TV sticks, low-power devices) ---------------- */
+const autoLite = () => /Android TV|AFT|BRAVIA|SMART-TV|SmartTV|GoogleTV|CrKey|\bTV\b|Leanback/i.test(navigator.userAgent)
+  || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+const liteOn = () => S.lite === null ? autoLite() : S.lite;
+function applyLite() { document.documentElement.classList.toggle('lite', liteOn()); }
 
 /* ---------------- helpers ---------------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -626,7 +632,8 @@ let activeKey = null;
 function modal(html, { onClose } = {}) {
   if (activeKey) document.removeEventListener('keydown', activeKey);
   modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
-  const close = () => { modalRoot.innerHTML = ''; document.removeEventListener('keydown', onKey); activeKey = null; onClose && onClose(); };
+  document.documentElement.classList.toggle('video-on', !!modalRoot.querySelector('iframe'));
+  const close = () => { modalRoot.innerHTML = ''; document.documentElement.classList.remove('video-on'); document.removeEventListener('keydown', onKey); activeKey = null; onClose && onClose(); };
   const onKey = e => {
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape') close();
@@ -733,6 +740,7 @@ function openSettings() {
     <div class="settings-body">
       <div class="settings-row"><label for="sname">Name</label><input id="sname" type="text" maxlength="24" value="${esc(S.name)}"></div>
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
+      <div class="settings-row"><label for="lite">Lite mode</label><input id="lite" type="checkbox" ${liteOn() ? 'checked' : ''}><span class="muted">For TV sticks and slower devices: no blur or background animation, so videos play smoothly. ${S.lite === null ? '(Set automatically for this device.)' : ''}</span></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
       <div class="settings-row"><label>Story</label><button class="btn small" data-act="intro">Replay intro</button>${JOURNEYS.map((jr, k) => S.freed[DATA[k].biomes.slice(-1)[0].id] ? `<button class="btn small" data-journey="${k}">${jr.short}</button>` : '').join('')}<button class="btn small" data-act="title">Title screen</button></div>
@@ -741,6 +749,7 @@ function openSettings() {
     </div>`, { onClose: render });
   const r = m.root;
   r.querySelector('#sname').onchange = e => { S.name = e.target.value.trim(); save(); };
+  r.querySelector('#lite').onchange = e => { S.lite = e.target.checked; save(); applyLite(); };
   r.querySelector('#unlock').onchange = e => { S.explore = e.target.checked; save(); };
   r.querySelector('#unlockall').onchange = e => {
     if (e.target.checked && !confirm('Unlock every area and boss? The normal path asks you to earn each one. You can turn this back off any time; your progress is kept either way.')) { e.target.checked = false; return; }
@@ -823,11 +832,13 @@ function startTraining(list, label, extra = {}) {
   go('train', Object.assign({ list, label, i: 0, back: snapshotView(), practiced: [], started: Date.now() }, extra));
 }
 function stopTraining() {
+  if (!modalRoot.innerHTML) document.documentElement.classList.remove('video-on');
   clearInterval(trainTimer); trainTimer = null;
   if (trainKey) { document.removeEventListener('keydown', trainKey); trainKey = null; }
 }
 function renderTrain() {
   stopTraining();
+  document.documentElement.classList.add('video-on');
   const v = view, it = v.list[v.i], total = v.secs || S.trainSecs;
   let left = total, paused = false, lastWhole = total;
   const loc = DATA[it.ci].biomes[it.bi];
@@ -1091,6 +1102,7 @@ function boatSVG() {
     <path d="M180 60 q12 -14 2 -26 q-8 8 -10 20" fill="#7a5230" stroke="#3a2614" stroke-width="2"/></svg>`);
 }
 
+applyLite();
 let lastPortrait = portrait();
 window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { lastPortrait = portrait(); if (!modalRoot.innerHTML) render(); } });
 render();

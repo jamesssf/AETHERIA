@@ -230,3 +230,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .journey .speaker img { height: 100%; width: auto; }
 .journey .caption.top { top: 9vh; bottom: auto; }
 .intro-screen::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38vh; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(6,8,14,0) 0%, rgba(6,8,14,.55) 45%, rgba(6,8,14,.85) 100%); }
+
+/* ---------- performance: video playing, and lite mode ---------- */
+.video-on #app *, .video-on #app *::before, .video-on #app *::after { animation-play-state: paused !important; }
+.video-on .modal-backdrop { backdrop-filter: none; background: rgba(5,7,12,.9); }
+.video-on .bg { filter: none !important; }
+.lite *, .lite *::before, .lite *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
+.lite .bg.backdrop { filter: brightness(.45) !important; transform: none; }
+.lite .modal-backdrop { background: rgba(5,7,12,.92); }
+.lite .trail { filter: none; }
+.lite .spin-staff { animation: spin 2.6s linear infinite !important; }
+.lite.video-on .spin-staff { animation: none !important; }
