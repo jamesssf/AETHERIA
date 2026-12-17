@@ -261,3 +261,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 1100px) { .slabel { display: none; } }
 .train-screen .train-stage .video-box.train-video { width: min(100%, calc((100vh - 230px) * 16 / 9)); }
 .train-ctl .vctl { margin-left: 12px; }
+
+/* ---------- TV remote highlight ---------- */
+:focus { outline: none; }
+.kb .kbfocus:not(g) { outline: 4px solid var(--gold) !important; outline-offset: 3px; box-shadow: 0 0 0 8px rgba(242,196,107,.25), 0 0 30px rgba(242,196,107,.5) !important; }
+.kb g.kbfocus .ring { transform: scale(1.22); filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 16px rgba(242,196,107,.95)); }
+.kb .card.kbfocus { transform: translateY(-4px) scale(1.03); }

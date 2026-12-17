@@ -532,7 +532,7 @@ function renderBiome() {
   const nodesSVG = b.nodes.map((n, i) => {
     const [x, y] = pts[i], done = isDone(n.id), fade = fadeLevel(n.id), st = starsOf(n.id), k = depth(y, tall);
     const fill = !done ? '#1a2030' : fade === 2 ? '#7d8796' : fade === 1 ? '#a9b8a0' : c.color;
-    return `<g class="node ${fade ? 'faded' : ''}" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
+    return `<g class="node ${fade ? 'faded' : ''} ${i === nextIdx ? 'pulse-target' : ''}" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
       ${i === nextIdx ? `<circle class="pulse" cx="${x}" cy="${y}" r="${42 * k}" fill="none" stroke="${c.color}" stroke-width="4"/>` : ''}
       <g class="ring"><circle cx="${x}" cy="${y}" r="${34 * k}" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="5" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
       <text x="${x}" y="${y + 9 * k}" text-anchor="middle" font-size="${26 * k}" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>
@@ -575,6 +575,7 @@ function renderBiome() {
     const label = isBoss ? b.boss.name : b.nodes[+g.dataset.i].t;
     g.onmouseenter = e => showHover(label, g);
     g.onmouseleave = hideHover;
+    g.onfocus = () => showHover(label, g); g.onblur = hideHover;
     const open = () => {
       hideHover();
       if (isBoss) { if (!bossOpen && !S.explore) return toast(`Learn all ${b.nodes.length} moves in ${b.name} to face the boss.`); openBoss(ci, bi); }
@@ -599,7 +600,7 @@ const embed = id => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mut
 const RATES = [1, 0.5, 0.25];
 let rateTimer = null;
 function videoHTML(id, title, cls = '') {
-  return `<div class="vwrap"><div class="video-box ${cls} ${S.mirror ? 'mirror' : ''}"><iframe class="yt" src="${embed(id)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div></div>`;
+  return `<div class="vwrap"><div class="video-box ${cls} ${S.mirror ? 'mirror' : ''}"><iframe class="yt" tabindex="-1" src="${embed(id)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div></div>`;
 }
 function vctlHTML(id) {
   return `<div class="vctl">
@@ -1178,6 +1179,96 @@ const Music = (() => {
 const kickMusic = () => { if (S.music) Music.start(); document.removeEventListener('pointerdown', kickMusic); document.removeEventListener('keydown', kickMusic); };
 document.addEventListener('pointerdown', kickMusic); document.addEventListener('keydown', kickMusic);
 function toggleMusic() { S.music = !S.music; save(); if (S.music) Music.start(); else Music.stop(); render(); }
+
+/* ---------------- TV remote / keyboard navigation ----------------
+   Mouse and touch work as before. The first arrow-key press turns on remote mode:
+   arrows move a highlight between buttons and map nodes, OK/Enter presses it, Back goes back. */
+const Remote = (() => {
+  let on = false;
+  const scope = () => modalRoot.querySelector('.modal') || document.querySelector('.knot-banner') || app;
+  const SEL = 'button:not([disabled]), a[href], input, [tabindex]:not([tabindex="-1"])';
+  const visible = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden'; };
+  const items = () => [...scope().querySelectorAll(SEL)].filter(visible);
+  const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  function press(el) {
+    if (!el) return;
+    if (typeof el.click === 'function' && !(el instanceof SVGElement)) el.click();
+    else el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }
+  function focus(el) {
+    if (!el) return;
+    document.querySelectorAll('.kbfocus').forEach(x => x.classList.remove('kbfocus'));
+    el.classList.add('kbfocus');
+    el.focus({ preventScroll: false });
+  }
+  function defaultTarget() {
+    const sc = scope(), q = s => [...sc.querySelectorAll(s)].filter(visible)[0];
+    return q('.knot-banner [data-act=next]') || q('[data-star]:not(.on)') || q('[data-act=clear]') || q('[data-act=learn]')
+      || q('.node.pulse-target') || q('.node:not(.locked)') || q('.spot:not(.locked)')
+      || q('.card.selected') || q('.btn.primary') || items()[0];
+  }
+  function ensure() {
+    if (!on) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && scope().contains(a) && visible(a)) { a.classList.add('kbfocus'); return; }
+    focus(defaultTarget());
+  }
+  function move(dir) {
+    const all = items(); if (!all.length) return;
+    const cur = document.activeElement;
+    if (!cur || !all.includes(cur)) return focus(defaultTarget());
+    const [cx, cy] = center(cur); let best = null, bestScore = Infinity;
+    for (const el of all) {
+      if (el === cur) continue;
+      const [x, y] = center(el), dx = x - cx, dy = y - cy;
+      const main = { left: -dx, right: dx, up: -dy, down: dy }[dir], side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
+      if (main <= 4) continue;
+      const score = main + side * 2.2;
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) focus(best);
+  }
+  function back() {
+    const sc = scope();
+    const close = modalRoot.querySelector('[data-close]');
+    if (close) return press(close);
+    if (modalRoot.innerHTML) { modalRoot.innerHTML = ''; document.documentElement.classList.remove('video-on'); return render(); }
+    const kb = document.querySelector('.knot-banner'); if (kb) return kb.remove();
+    const b = sc.querySelector('[data-act=back]') || sc.querySelector('[data-act=skip]') || sc.querySelector('[data-t=end]');
+    if (b) press(b);
+  }
+  const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+  document.addEventListener('keydown', e => {
+    const dir = KEYS[e.key];
+    const a = document.activeElement, typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type === 'text'));
+    const isBack = e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 4 || e.keyCode === 10009 || (e.key === 'Backspace' && !typing);
+    if (dir) {
+      if (!on) { on = true; document.documentElement.classList.add('kb'); }
+      if (typing && (dir === 'left' || dir === 'right')) return;
+      if (a && a.type === 'range' && (dir === 'left' || dir === 'right')) return;
+      if (view.screen === 'train' && !modalRoot.innerHTML && (dir === 'left' || dir === 'right')) return;  // training uses left/right for prev/next
+      e.preventDefault(); e.stopPropagation();
+      if (!document.activeElement || document.activeElement === document.body || !scope().contains(document.activeElement)) return focus(defaultTarget());
+      return move(dir);
+    }
+    if (isBack) { e.preventDefault(); return back(); }
+    if ((e.key === 'Enter' || e.keyCode === 23) && on) {
+      const t = document.activeElement;
+      if (t && t !== document.body && !(t.tagName === 'INPUT' && t.type === 'text')) { e.preventDefault(); e.stopPropagation(); press(t); }
+    }
+  }, true);
+  // Any mouse or touch use hides the highlight again.
+  document.addEventListener('pointerdown', () => { if (on) { on = false; document.documentElement.classList.remove('kb'); document.querySelectorAll('.kbfocus').forEach(x => x.classList.remove('kbfocus')); } }, true);
+  // After every screen change or popup, put the highlight somewhere sensible.
+  const mo = new MutationObserver(() => requestAnimationFrame(ensure));
+  mo.observe(app, { childList: true }); mo.observe(modalRoot, { childList: true }); mo.observe(document.body, { childList: true });
+  // Android TV browsers send the remote's Back button as "browser back": catch it so it doesn't leave the game.
+  try {
+    history.pushState({ g: 1 }, '');
+    addEventListener('popstate', () => { history.pushState({ g: 1 }, ''); back(); });
+  } catch (e) { /* not available */ }
+  return { get on() { return on; } };
+})();
 
 let lastPortrait = portrait();
 window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { lastPortrait = portrait(); if (!modalRoot.innerHTML) render(); } });
