@@ -41,7 +41,7 @@ const PALETTES = {
 const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
 const CARAVAN_SPOTS = { greenreach: [148, 758], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [860, 330] };
 const BIOME_SPOTS = {
-  greenreach: [[400, 640], [440, 345], [1090, 700], [1250, 290]],
+  greenreach: [[400, 640], [440, 345], [1090, 696], [1254, 339]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
   stormspire: [[265, 640], [655, 665], [805, 475], [995, 325], [683, 292], [826, 118]],
   skyhold: [[800, 450]],
@@ -98,6 +98,7 @@ function rng(seed) { let s = hash(seed) || 1; return () => ((s = Math.imul(s ^ (
 
 /* ---------------- art loading ---------------- */
 const artCache = {}, artReady = {};
+const hasArt = code => typeof ASSET_FILES !== 'undefined' && !!ASSET_FILES[code];
 const artFile = code => `assets/${code}.${typeof ASSET_FILES !== 'undefined' && ASSET_FILES[code] || 'png'}`;
 function loadArt(code, key) {
   const id = code + (key ? ':k' : '');
@@ -516,24 +517,47 @@ function smoothPath(pts, upto = pts.length) {   // upto: draw only the first str
   }
   return d;
 }
-// What the remote has selected: a soft glow and a thin dark ring. If assets/cursor-dragon exists, the dragon coils around the spot instead.
+// What the remote has selected: the dragon coils around the spot. (Without that picture, a soft glow.)
 function selSVG(x, y, r) {
   const art = typeof ASSET_FILES !== 'undefined' && ASSET_FILES['cursor-dragon'], k = r * 1.26;   // drawn over the node, gripping its rim
   return `<g class="sel"><circle cx="${x}" cy="${y}" r="${r * 1.7}" class="sel-glow ${art ? 'dim' : ''}"/>${art ? `<image class="sel-art" href="assets/cursor-dragon.${art}" x="${x - k}" y="${y - k}" width="${k * 2}" height="${k * 2}"/>` : ''}</g>`;
 }
-function trailSVG(d, dim) {
-  return `<path class="trail-under ${dim ? 'dim' : ''}" d="${d}"/><path class="trail ${dim ? 'dim' : ''}" d="${d}"/>`;
+// The small glow every node sits in, behind the node and the dragon.
+function glowSVG(x, y, r, color) {
+  const id = 'g' + color.slice(1);
+  return `<defs><radialGradient id="${id}"><stop offset=".45" stop-color="${color}" stop-opacity=".75"/><stop offset=".7" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs><circle class="nodeglow" cx="${x}" cy="${y}" r="${r * 1.75}" fill="url(#${id})"/>`;
+}
+// A worn footpath: one tapered shape that follows the traced points and narrows as it climbs into the distance.
+function trailSVG(line, cls = '', width = () => 10) {
+  if (line.length < 2) return '';
+  const pts = [];
+  for (let i = 0; i < line.length - 1; i++) {
+    const p0 = line[i - 1] || line[i], p1 = line[i], p2 = line[i + 1], p3 = line[i + 2] || p2, n = Math.max(1, Math.round(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 7));
+    for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, h = [0, 1].map(c => { const m1 = (p2[c] - p0[c]) * .4, m2 = (p3[c] - p1[c]) * .4, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p1[c] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * p2[c] + (t3 - t2) * m2; }); pts.push(h); }
+  }
+  const L = [], R = [];
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = width(p[1]) / 2 * (1 + 0.12 * Math.sin(i * 0.9) + 0.08 * Math.sin(i * 2.3)), nx = -(b[1] - a[1]) / d * w, ny = (b[0] - a[0]) / d * w;
+    L.push(`${(p[0] + nx).toFixed(1)} ${(p[1] + ny).toFixed(1)}`); R.push(`${(p[0] - nx).toFixed(1)} ${(p[1] - ny).toFixed(1)}`);
+  });
+  return `<path class="footpath ${cls}" d="M${L.join('L')}L${R.reverse().join('L')}Z"/>`;
+}
+// The line through a land map: the way in, each stop, and the winding stretch between them.
+function mapLine(id, stops, upto = stops.length) {
+  const legs = MAP_TRAILS[id] || [], out = [...(legs[0] || [])];
+  stops.slice(0, upto).forEach((p, i) => { if (i) out.push(...(legs[i] || [])); out.push(p); });
+  if (upto === stops.length) out.push(...(legs[stops.length] || []));
+  return out;
 }
 function spotSVG({ x, y, label, sub, state, color, idx, here }) {
   const locked = state === 'locked', done = state === 'done';
   const fill = locked ? '#3a404d' : done ? color : '#1a2030';
   return `<g class="spot ${here ? 'here ' : ''}${locked ? (S.explore ? 'locked peek' : 'locked') : ''}" data-idx="${idx}" tabindex="0">
-    
-
-    <g class="ring"><circle cx="${x}" cy="${y}" r="44" fill="${fill}" stroke="${locked ? '#6b7280' : color}" stroke-width="6"/>
-    <text x="${x}" y="${y + 10}" text-anchor="middle" font-size="30" fill="${done ? '#14200f' : '#f6f1e7'}" style="font-weight:800">${locked ? '&#128274;' : done ? '&#10003;' : idx + 1}</text></g>${selSVG(x, y, 62)}
-    <text class="spot-label" x="${x}" y="${y + 84}" text-anchor="middle" font-size="30">${esc(label)}</text>
-    ${sub ? `<text class="spot-sub" x="${x}" y="${y + 114}" text-anchor="middle" font-size="20">${esc(sub)}</text>` : ''}
+    ${glowSVG(x, y, 34, locked ? '#aeb8c9' : color)}
+    <g class="ring"><circle class="disc" cx="${x}" cy="${y}" r="34" fill="${fill}" stroke="${locked ? '#6b7280' : color}" stroke-width="5"/>
+    <text x="${x}" y="${y + 9}" text-anchor="middle" font-size="25" fill="${done ? '#14200f' : '#f6f1e7'}" style="font-weight:800">${locked ? '&#128274;' : done ? '&#10003;' : idx + 1}</text></g>${selSVG(x, y, 49)}
+    <text class="spot-label" x="${x}" y="${y + 74}" text-anchor="middle" font-size="30">${esc(label)}</text>
+    ${sub ? `<text class="spot-sub" x="${x}" y="${y + 102}" text-anchor="middle" font-size="20">${esc(sub)}</text>` : ''}
   </g>`;
 }
 
@@ -542,6 +566,7 @@ function spotSVG({ x, y, label, sub, state, color, idx, here }) {
 function frameHTML(imgId, fallback, filter = '') {
   return `<div class="frame"><div class="artlayer" id="${imgId}" style="background-image:url('${fallback}')${filter ? `;filter:${filter}` : ''}"></div></div>`;
 }
+function stirMap(id) { const f = app.querySelector('.frame'); FX.sprites(f, 'map-' + id, 1, 'none', artFile); FX.canvas(f, 'map-' + id, 1); }
 function hereToken(pos) { return pos ? tokenSVG([pos[0], pos[1] + 14], 0.92, 112) : ''; }
 function dressToken() {
   if (!$('#token')) return;
@@ -558,20 +583,20 @@ function renderWorld() {
     const state = !unlocked ? 'locked' : S.freed[last.id] ? 'done' : 'open';
     return { x, y, label: c.name, sub: `${c.level} · ${st.done}/${st.total}`, state, color: c.color, idx: ci, here: !!here && here.ci === ci };
   });
-  const land = here ? here.ci : DATA.length - 1, [vx, vy] = CARAVAN_SPOTS[DATA[land].id];   // the merchant travels to whichever land you're in
+  const land = here ? here.ci : DATA.length - 1, flying = hasArt('caravan-air'), [vx, vy] = flying ? [176, 236] : CARAVAN_SPOTS[DATA[land].id];   // the flying cart hangs in the top left sky; until its art exists, the wagon follows you from land to land
   const pts = spots.map(s => [s.x, s.y]);
   const order = [0, 1, 2, 3].map(i => pts[i]);
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG('world', PALETTES.world))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(smoothPath(order))}
+      ${trailSVG(mapLine('world', order), 'sea', () => 9)}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
-        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
+        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/>${flying ? `<g class="aircart"><image href="${artFile('caravan-air')}" x="${vx - 125}" y="${vy - 160}" width="250" height="250"/></g>` : `<g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>`}${selSVG(vx, vy, 94)}
         <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken();
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); stirMap('world');
   wireTopbar(app, null);
   app.querySelector('.caravan').onclick = () => go('shop');
   app.querySelectorAll('.spot').forEach(g => {
@@ -600,10 +625,10 @@ function renderContinent() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(c.id, PALETTES[c.id])}')"></div>
     ${topbar({ back: true, title: c.name, sub: `${c.level} · ${st.done} of ${st.total} cleared` })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(smoothPath(pts), true)}${trailSVG(smoothPath(pts, freedUpTo))}
+      ${trailSVG(mapLine(c.id, pts), 'dim')}${trailSVG(mapLine(c.id, pts, freedUpTo))}
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken();
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); stirMap(c.id);
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -617,28 +642,7 @@ function renderContinent() {
 
 /* ---------------- biome ---------------- */
 const portrait = () => window.innerHeight > window.innerWidth * 1.1;
-// The painted trail in each area background, traced in the 1600x900 map space (near end first).
-const TRAIL_SWEEP = [[186, 845], [559, 795], [932, 671], [1242, 590], [1304, 497], [1149, 404], [1180, 323], [1304, 261], [1335, 248]];
-const TRAILS = {
-  'windmill-meadows': [[0, 826], [311, 764], [559, 671], [807, 590], [1056, 528], [1211, 472], [1242, 397], [1130, 348], [1180, 292]],
-  'twin-falls': TRAIL_SWEEP, 'lighthouse-point': TRAIL_SWEEP,
-  'bridgewood': TRAIL_SWEEP.map(([x, y]) => [1600 - x, y]), 'tidepools': TRAIL_SWEEP.map(([x, y]) => [1600 - x, y]),   // mirrored paintings
-  'whirlpool-bay': [[70, 868]].concat(TRAIL_SWEEP.slice(1).map(([x, y]) => [x * 1.263 - 278, y * 1.263 - 160])),   // closer framing of the same coast
-  'shifting-peaks': [[110, 800], [330, 780], [560, 800], [800, 830], [1060, 800], [1290, 740], [1440, 650], [1330, 560], [1180, 560], [1190, 420], [1290, 300], [1130, 250]],
-  'mirror-lake': [[186, 870], [155, 621], [311, 497], [559, 435], [807, 385], [1056, 323], [1149, 236]],
-  'weavers-jungle': [[840, 880], [760, 780], [600, 700], [470, 640], [520, 580], [640, 555], [800, 540], [900, 515], [990, 470], [940, 440], [1000, 410]],
-  'pivot-isles': [[360, 625], [520, 590], [700, 550], [850, 505], [885, 462], [1010, 440], [1130, 440], [1240, 455], [1300, 475]],
-  'corkscrew-caves': [[330, 680], [560, 760], [850, 810], [1100, 780], [1250, 690], [1060, 630], [955, 560], [990, 510], [900, 478], [845, 445], [900, 405]],
-  'coral-deep': [[80, 520], [400, 490], [800, 470], [1150, 440], [1380, 400], [1300, 360], [1000, 345], [700, 330], [450, 320], [330, 320]],
-  'propeller-cliffs': [[580, 880], [440, 750], [300, 640], [240, 560], [280, 495], [350, 440], [410, 400], [360, 372], [280, 350], [260, 330]],
-  'glacier-looms': [[850, 890], [900, 800], [930, 720], [860, 670], [740, 627], [760, 590], [853, 573], [835, 552]],
-  'cyclone-plateau': [[65, 535], [190, 541], [335, 569], [494, 622], [708, 674], [953, 671], [1161, 622], [1341, 591], [1490, 553]],
-  'fountain-gorge': [[1490, 838], [1242, 745], [931, 671], [652, 590], [497, 484], [559, 385], [652, 298], [714, 236]],
-  'stairs-of-the-sky': [[745, 880], [800, 760], [857, 652], [807, 528], [683, 490], [528, 435], [422, 391], [497, 348], [590, 304], [633, 261], [590, 232]],
-  'matrix-gate': [[760, 880], [770, 780], [780, 690], [790, 610], [795, 545], [795, 500]],
-  'aurex-summit': [[830, 840], [652, 733], [497, 664], [422, 602], [400, 552], [480, 480], [608, 464], [704, 456], [768, 400], [860, 345], [928, 318]],
-  'backwater-mangroves': [[994, 882], [1180, 795], [1366, 652], [1335, 578], [1118, 515], [932, 460], [900, 428], [1056, 373], [1025, 335], [869, 311], [776, 292], [621, 267], [590, 236]],
-};
+// TRAILS (js/trails.js, from tools/trace_trails.py) follows the road painted in each area, near end first.
 function alongTrail(line, count, from = 0.06) {
   const seg = []; let total = 0;
   for (let i = 1; i < line.length; i++) { const d = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); seg.push(d); total += d; }
@@ -666,6 +670,13 @@ function biomePoints(n, id) {
   }
   return pts;
 }
+// Each Warden waits where the road ends, frozen in crystal until freed: [middle, foot, height, height once freed], in the 1600x900 map space.
+const WARDENS = { 'bridgewood': ['boss-grove-warden', 266, 169, 94, 84], 'propeller-cliffs': ['boss-tide-warden', 108, 330, 104, 92], 'matrix-gate': ['boss-storm-warden', 797, 494, 262, 236] };
+function wardenSVG(id, freed) {
+  const w = WARDENS[id]; if (!w) return '';
+  const h = freed ? w[4] : w[3], x = w[1], y = w[2], code = w[0] + (freed ? '-free' : '');
+  return `<g class="warden ${freed ? 'free' : ''}"><ellipse cx="${x}" cy="${y - 2}" rx="${h * 0.34}" ry="${h * 0.055}" fill="#101820" opacity=".3"/><image href="${artFile(code)}" x="${x - h / 2}" y="${y - h}" width="${h}" height="${h}" preserveAspectRatio="xMidYMax meet"/></g>`;
+}
 function renderBiome() {
   const { ci, bi } = view, c = DATA[ci], b = c.biomes[bi];
   const pts = biomePoints(b.nodes.length, b.id), tall = portrait(), trailLine = !tall && TRAILS[b.id] ? TRAILS[b.id] : pts;
@@ -678,21 +689,19 @@ function renderBiome() {
     const [x, y] = pts[i], done = isDone(n.id), fade = fadeLevel(n.id), st = starsOf(n.id), k = depth(y, tall);
     const fill = !done ? '#1a2030' : fade === 2 ? '#7d8796' : fade === 1 ? '#a9b8a0' : c.color;
     return `<g class="node ${fade ? 'faded' : ''} ${i === nextIdx ? 'pulse-target' : ''}" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
-      
-      
-      <g class="ring"><circle cx="${x}" cy="${y}" r="${34 * k}" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="5" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
-      <text x="${x}" y="${y + 9 * k}" text-anchor="middle" font-size="${26 * k}" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>${selSVG(x, y, 50 * k)}
-      ${done ? `<text class="stars" x="${x}" y="${y + 56 * k}" text-anchor="middle" font-size="${20 * k}">${starStr(st)}</text>` : ''}</g>`;
+      ${glowSVG(x, y, 26 * k, done ? c.color : '#fff1c9')}
+      <g class="ring"><circle class="disc" cx="${x}" cy="${y}" r="${26 * k}" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="4" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
+      <text x="${x}" y="${y + 7.5 * k}" text-anchor="middle" font-size="${21 * k}" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>${selSVG(x, y, 39 * k)}
+      ${done ? `<text class="stars" x="${x}" y="${y + 47 * k}" text-anchor="middle" font-size="${20 * k}">${starStr(st)}</text>` : ''}</g>`;
   }).join('');
   const [bx, by] = pts[pts.length - 1], bk = depth(by, tall);
   const bossCol = b.boss.kind === 'knot' ? '#9fb3d1' : b.boss.kind === 'warden' ? '#f2c46b' : '#c58af0';
   const bossLabel = b.boss.kind === 'knot' ? 'STILL KNOT' : b.boss.kind === 'warden' ? 'WARDEN' : 'FINAL';
   const bossSVG = `<g class="node boss ${bossOpen && !freed && nextIdx < 0 ? 'pulse-target' : ''} ${bossOpen ? '' : S.explore ? 'locked peek' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
-    
-    
-    <g class="ring"><circle cx="${bx}" cy="${by}" r="${54 * bk}" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
-    <text x="${bx}" y="${by + 14 * bk}" text-anchor="middle" font-size="${38 * bk}" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>${selSVG(bx, by, 74 * bk)}
-    <text class="spot-sub" x="${bx}" y="${by - 70 * bk}" text-anchor="middle" font-size="${20 * bk}">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
+    ${glowSVG(bx, by, 42 * bk, bossCol)}
+    <g class="ring"><circle class="disc" cx="${bx}" cy="${by}" r="${42 * bk}" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="5.5" stroke-dasharray="${freed ? '' : '10 6'}"/>
+    <text x="${bx}" y="${by + 11 * bk}" text-anchor="middle" font-size="${30 * bk}" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>${selSVG(bx, by, 58 * bk)}
+    <text class="spot-sub" x="${bx}" y="${WARDENS[b.id] && !tall ? by + 72 * bk : by - 60 * bk}" text-anchor="middle" font-size="${20 * bk}">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
   // Color comes back as moves are learned, and drains again from moves left unpracticed.
   const tot = b.nodes.length + b.boss.phases.length;
   const live = (b.nodes.filter(n => isDone(n.id) && fadeLevel(n.id) < 2).length + phasesDone(b)) / tot;
@@ -703,8 +712,8 @@ function renderBiome() {
     ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
       extra: `<div style="width:160px" class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` })}
     <div class="map-wrap">${tall ? '' : frameHTML('bioimg', sceneSVG(b.id, PALETTES[c.id]), filter)}<svg viewBox="${tall ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(smoothPath(trailLine))}
-      ${nodesSVG}${bossSVG}
+      ${trailSVG(trailLine, '', y => 13 * (tall ? 1 : 0.42 + 0.58 * Math.min(1, y / 860)))}
+      ${tall ? '' : wardenSVG(b.id, freed)}${nodesSVG}${bossSVG}
       ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall)); })()}
     </svg></div>${freed && c.biomes[bi + 1] ? `<button class="btn primary nextarea" data-act="nextarea">On to ${esc(c.biomes[bi + 1].name)} &#8594;</button>` : ''}</div>`;
   const na = app.querySelector('[data-act=nextarea]'); if (na) na.onclick = () => go('biome', { ci, bi: bi + 1 });
@@ -1319,18 +1328,19 @@ function shatter(host, url, done) {
 }
 /* ---------------- the caravan ---------------- */
 function renderShop() {
+  const landed = hasArt('caravan-landed');   // the cart, come down to the grass
   const tab = view.tab || 'outfit', shop = SHOP[tab], cur = (S.look || {})[tab] || '', money = wallet();
   const chip = d => Array.isArray(d) ? `rgb(${hslRGB(...d).map(Math.round)})` : d.h2 !== undefined ? `conic-gradient(${[0, 1, 2, 3, 4, 5, 6].map(k => `rgb(${hslRGB(d.h + (d.h2 - d.h) * (k < 4 ? k / 3 : (6 - k) / 3), .9, .6).map(Math.round)})`)})` : `radial-gradient(circle, #fff, rgb(${hslRGB(d.h, d.s ?? .95, .58).map(Math.round)}) 55%)`;
   const card = (id, name, cost, d) => { const own = !id || S.owned[tab + ':' + id];
     return `<button class="ware ${cur === id ? 'worn' : ''} ${own ? 'own' : cost > money ? 'far' : ''}" data-ware="${id}"><i style="background:${d ? chip(d) : 'repeating-linear-gradient(45deg,#596275 0 6px,#3a4152 6px 12px)'}"></i><b>${name}</b><span>${cur === id ? 'Wearing' : own ? 'Yours' : cost + ' XP'}</span></button>`; };
-  app.innerHTML = `<div class="screen shop"><div class="bg" id="bg"></div>
-    <div class="shopstage"><img class="wagon" src="${artFile('caravan')}" alt=""><svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
+  app.innerHTML = `<div class="screen shop ${landed ? 'landed' : ''}"><div class="bg" id="bg"></div>
+    <div class="shopstage">${landed ? '' : `<img class="wagon" src="${artFile('caravan')}" alt="">`}<svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
     <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Caravan</div><p id="patter">&ldquo;Nothing here makes you dance better. It only makes them look twice.&rdquo;</p></div><div class="purse"><b>${money}</b><span>XP to spend</span></div></div>
       <div class="tabs">${Object.keys(SHOP).map(k => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${SHOP[k].title}</button>`).join('')}</div>
       <div class="wares">${card('', shop.none, 0)}${shop.items.map(x => card(...x)).join('')}</div>
       <div class="buybar"><span id="picked">Choose something to try it on.</span><button class="btn primary" data-act="buy" disabled>Buy</button></div>
       <div class="muted shopnote">Level ${level()} ${rank()}. Buying uses up XP, but your level and rank never go down.</div></div></div>`;
-  applyArt($('#bg'), 'bio-bridgewood'); dressToken();
+  applyArt($('#bg'), landed ? 'caravan-landed' : 'bio-bridgewood'); dressToken();
   const say = t => { $('#patter').textContent = t; };
   let picked = null;
   const buy = app.querySelector('[data-act=buy]'), note = $('#picked');

@@ -78,10 +78,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- maps ---------- */
 .map-wrap { position: absolute; inset: 0; }
 .map-wrap svg { width: 100%; height: 100%; display: block; }
-.trail-under { fill: none; stroke: rgba(30, 20, 8, .55); stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; }
-.trail-under.dim { stroke: rgba(20, 24, 32, .35); stroke-width: 12; }
-.trail { fill: none; stroke: #fff1c9; stroke-width: 8; stroke-dasharray: 0.1 18; stroke-linecap: round; }
-.trail.dim { stroke: rgba(235, 240, 250, .6); stroke-width: 6; filter: none; }
+.trail-under { fill: none; stroke: rgba(30, 20, 8, .4); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.trail { fill: none; stroke: #fff1c9; stroke-width: 6; stroke-linecap: round; }
+.trail.dim { stroke: rgba(235, 240, 250, .35); stroke-width: 4; }
+.footpath { fill: rgba(255, 238, 198, .62); stroke: rgba(52, 32, 12, .5); stroke-width: 2.4; stroke-linejoin: round; }
+.footpath.dim { fill: rgba(228, 234, 246, .3); stroke: rgba(20, 24, 32, .32); }
+.footpath.sea { fill: rgba(255, 246, 220, .58); stroke: rgba(16, 34, 52, .42); }
+.nodeglow { pointer-events: none; }
+.disc { fill-opacity: .74; stroke-opacity: .9; }
 .spot { cursor: pointer; }
 .spot.locked { cursor: not-allowed; }
 .spot .ring { transition: transform .2s; transform-box: fill-box; transform-origin: center; }
@@ -431,3 +435,20 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 @keyframes fish { 0% { transform: none; } 12% { transform: translate(calc(var(--dx) * .25), calc(var(--dy) * .5)) rotate(-3deg); } 30% { transform: translate(calc(var(--dx) * .68), calc(var(--dy) * -.2)) rotate(3deg); } 46% { transform: translate(var(--dx), var(--dy)); } 50% { transform: translate(var(--dx), var(--dy)) scaleX(-1); } 66% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * .1)) scaleX(-1) rotate(3deg); } 84% { transform: translate(calc(var(--dx) * .2), calc(var(--dy) * .8)) scaleX(-1) rotate(-3deg); } 96% { transform: scaleX(-1); } 100% { transform: none; } }
 .drift.kite { animation-name: kite; animation-timing-function: ease-in-out; animation-direction: alternate; }
 @keyframes kite { from { transform: translate(calc(var(--dx) * -1), var(--dy)) rotate(-5deg); } 55% { transform: translate(0, calc(var(--dy) * -.6)) rotate(1deg) scaleX(1.02); } to { transform: translate(var(--dx), calc(var(--dy) * -1)) rotate(5.5deg); } }
+
+/* a thing seen turning: the ring of cloud over the cyclone, and torn cloud crossing in front of it */
+.sprite img.back { animation-direction: reverse; }
+.drift.front { z-index: 1; }
+.drift.float { animation-name: bob; animation-timing-function: ease-in-out; animation-direction: alternate; }
+@keyframes bob { from { transform: translateY(-1.1%); } to { transform: translateY(1.1%); } }
+.drift.hover { animation-name: hover; animation-timing-function: ease-in-out; animation-direction: alternate; }
+@keyframes hover { from { transform: translateX(-5%); opacity: .85; } to { transform: translateX(5%) scale(1.06); opacity: 1; } }
+/* the frozen Wardens */
+.warden { pointer-events: none; }
+.warden:not(.free) image { animation: frost 4.5s ease-in-out infinite alternate; }
+@keyframes frost { from { opacity: .84; } to { opacity: 1; } }
+/* the flying cart, and the same cart landed for the shop */
+.aircart { animation: aircart 5s ease-in-out infinite alternate; }
+@keyframes aircart { from { transform: translateY(-7px); } to { transform: translateY(8px); } }
+.caravan:hover .aircart { filter: brightness(1.12); }
+.shop.landed .bg { filter: none; background-position: left center; }

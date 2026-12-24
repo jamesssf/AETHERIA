@@ -5,11 +5,29 @@ window.FX = (() => {
   // Pieces cut from the paintings that travel and fade (tools/moving_pieces.py). Pixels of the 2400x1350 art; "at" staggers them.
   const cloud = (art, w, h, x0, x1, y, secs, at, op = 1) => ({ art, kind: 'cloud', w, h, x: x0, y, dx: x1 - x0, dy: 0, secs, at, op });
   const wave = (art, w, h, x0, y0, x1, y1, secs, at) => ({ art, kind: 'wave', w, h, x: x0, y: y0, dx: x1 - x0, dy: y1 - y0, secs, at, op: 0.95 });
+  const front = (...a) => ({ ...cloud(...a), front: true });
   const swing = (n, x, y, w, h, secs, at) => ({ art: 'fx-swing' + n, kind: 'swing', x, y, w, h, secs, at });
   // things lifted out whole; px, py = where they are held (percent), dx/dy = how far they roam (pixels)
   const thing = (kind, art, x, y, w, h, px, py, secs, at, dx = 0, dy = 0) => ({ kind, art: 'fx-' + art, x, y, w, h, px, py, secs, at, dx, dy });
   const SCENES = {
     'title': { parts: [['motes', 34, '#ffe9b0']] },
+    // The maps you travel by.
+    'map-world': { sprites: [[131.5, 444, 21], [83.4, 567.5, 25], [470, 514.7, 20], [509, 516, 21], [554.6, 590, 25], [232.5, 722.6, 28]].map(([x, y, r]) => mill(x * 1.5, y * 1.5, r * 1.5)),
+      drift: [{ kind: 'float', art: 'fx-isle', x: 640, y: 100, w: 490, h: 560, secs: 5.5, at: 0 },
+        ...[['fx-wc1', 425, 215, 120, 97, 9, 0], ['fx-wc2', 612, 262, 160, 80, 11, 0.4], ['fx-wc3', 465, 365, 125, 65, 5, 0.2], ['fx-wc4', 615, 360, 115, 65, 6, 0.7]].map(([art, x, y, w, h, secs, at]) => ({ kind: 'hover', art, x: x * 1.5, y: y * 1.5, w: w * 1.5, h: h * 1.5, secs, at, front: true })),
+        cloud('fx-tc1', 300, 170, -150, 900, 30, 80, 0.4, 0.75), cloud('fx-tc3', 520, 160, 500, 1750, 15, 95, 0.75, 0.6), cloud('fx-wc5', 260, 190, 700, 1500, 690, 60, 0.15, 0.8), cloud('fx-wc2', 260, 130, 880, 1700, 480, 70, 0.6, 0.75), cloud('fx-wc1', 240, 180, -160, 700, 1080, 64, 0.3, 0.8), cloud('fx-wc5', 280, 190, 1500, 2350, 380, 66, 0.85, 0.75), cloud('fx-wc2', 300, 150, 1300, 2300, 1190, 72, 0.1, 0.7),
+        wave('fx-tw1', 170, 50, 930, 1100, 880, 1112, 7, 0), wave('fx-tw2', 200, 40, 560, 660, 500, 672, 8, 0.4), wave('fx-tw3', 170, 40, 1640, 960, 1600, 975, 7.5, 0.7), wave('fx-tw2', 180, 36, 1700, 640, 1740, 655, 8.5, 0.2), wave('fx-tw1', 180, 48, 1500, 1195, 1560, 1205, 8, 0.55), wave('fx-tw3', 200, 40, 1120, 800, 1180, 812, 9, 0.35), wave('fx-tw2', 200, 36, 1040, 950, 1100, 962, 9.5, 0.85), wave('fx-tw3', 180, 40, 2100, 1200, 2150, 1212, 8, 0.15)],
+      falls: [[537, 272, 549, 402, 3], [651, 268, 662, 396, 3]], beam: [1007, 650, 0.24],
+      parts: [['bolt', 1, '#eaf2ff', [1080, 70, 1560, 190]], ['snow', 70, '#ffffff', [800, 60, 1600, 350]], ['birds', 5, '#33465a', [250, 380, 1150, 520]], ['birds', 4, '#33465a', [650, 640, 1050, 840]], ['glint', 46, '#ffffff', [650, 410, 960, 860]], ['glint', 16, '#ffffff', [320, 400, 660, 480]], ['glint', 10, '#ffffff', [150, 545, 330, 600]], ['pollen', 10, '#fffbe0', [0, 500, 620, 820]]] },
+    'map-greenreach': { sprites: [[198.4, 564.8, 55], [450, 589, 46], [560, 649, 52], [328, 710, 70]].map(([x, y, r]) => mill(x * 1.5, y * 1.5, r * 1.5)),
+      drift: [cloud('fx-tc1', 370, 190, -150, 1100, 20, 84, 0.3, 0.8), cloud('fx-tc2', 283, 140, 900, 2200, 60, 76, 0.65, 0.8), cloud('fx-tc3', 560, 170, 1300, 2300, 30, 92, 0.1, 0.6)],
+      falls: [[362, 192, 428, 318, 8], [521, 184, 548, 306, 5], [500, 368, 548, 392, 3]], parts: [['birds', 6, '#3a4a3c', [0, 70, 1600, 240]], ['pollen', 24, '#fffbe0', [0, 420, 1600, 900]], ['leaves', 9, '#a8cf62', [980, 120, 1500, 480]], ['glint', 18, '#ffffff', [930, 630, 1290, 750]], ['glint', 12, '#ffffff', [0, 460, 280, 540]], ['glint', 10, '#ffffff', [1440, 440, 1600, 520]]] },
+    'map-tidewild': { sprites: [{ art: 'fx-mapwhirl', x: 689, y: 213, r: 116, squash: 48 / 116, secs: 16, off: 0 }], beam: [157, 347, 0.3],
+      drift: [cloud('fx-tc3', 560, 170, 300, 1700, 40, 90, 0.3, 0.45), cloud('fx-wc2', 420, 200, 1200, 2300, 900, 80, 0.7, 0.55), wave('fx-tw1', 230, 70, 30, 520, 90, 540, 8, 0), wave('fx-tw2', 240, 46, 330, 830, 390, 850, 9, 0.4), wave('fx-tw3', 220, 52, 1980, 760, 1900, 780, 8, 0.7), wave('fx-tw1', 240, 64, 850, 1140, 930, 1160, 9, 0.2), wave('fx-tw2', 240, 44, 1950, 1130, 2030, 1150, 9.5, 0.6), wave('fx-tw3', 240, 50, 500, 170, 560, 185, 8.5, 0.85)],
+      parts: [['birds', 7, '#28424a', [0, 90, 1600, 480]], ['glint', 26, '#ffffff', [0, 80, 640, 200]], ['glint', 22, '#ffffff', [600, 700, 1000, 880]], ['glint', 20, '#ffffff', [1330, 440, 1600, 860]], ['glint', 10, '#ffffff', [0, 520, 190, 680]], ['leaves', 9, '#a8cf62', [1050, 90, 1600, 360]]] },
+    'map-stormspire': { sprites: [{ art: 'fx-mapstorm', x: 981, y: 330, r: 104, squash: 46 / 104, secs: 9, off: 0 }], falls: [[628, 602, 662, 712, 5], [917, 566, 952, 656, 5]], mist: [[380, 90, 0.35, 40], [640, 130, 0.3, 60]],
+      drift: [cloud('fx-tc3', 620, 200, -200, 1200, 40, 70, 0.3, 0.3), cloud('fx-tc2', 420, 200, 1200, 2400, 60, 60, 0.7, 0.3), front('fx-wisp1', 240, 130, 1280, 1580, 570, 6, 0), front('fx-wisp2', 220, 130, 1380, 1700, 600, 7, 0.5)],
+      parts: [['bolt', 1, '#eaf2ff', [1050, 60, 1560, 200]], ['snow', 110, '#ffffff']] },
     'windmill-meadows': { sprites: [mill(906, 299, 150), mill(557, 297, 58), mill(679, 324, 42), mill(1137, 352, 56), mill(1985, 283, 106)], parts: [['pollen', 26, '#fffbe0']] },
     'twin-falls': { falls: [[286, 128, 426, 465, 9], [522, 128, 632, 400, 7]], parts: [['pollen', 14, '#f4ffd8']] },
     'mirror-lake': { sprites: [{ sheet: 'fx-wheel', cols: 6, rows: 4, secs: 2.4, box: [1226.7, 560, 180, 160] }], parts: [['pollen', 18, '#ffffff'], ['glint', 16, '#ffffff', [600, 420, 1230, 560]]] },
@@ -54,7 +72,10 @@ window.FX = (() => {
     'glacier-looms': { mist: [[500, 120, 0.5, 52], [640, 160, 0.4, 74]], parts: [['snow', 60, '#ffffff']] },
     'fountain-gorge': { falls: [[538, 0, 590, 370, 4], [1066, 230, 1130, 600, 6], [215, 420, 370, 860, 8]], parts: [['snow', 34, '#ffffff']] },
     'shifting-peaks': { falls: [[470, 380, 640, 560, 7], [990, 350, 1100, 520, 6]], parts: [['snow', 60, '#ffffff']] },
-    'cyclone-plateau': { mist: [[430, 90, 0.35, 46], [480, 130, 0.3, 64]], parts: [['cyclone', 90, '#f4ecff'], ['snow', 24, '#ffffff']] },
+    'cyclone-plateau': {
+      sprites: [{ art: 'fx-vortex', x: 1486 / 1.5, y: 212 / 1.5, r: 610 / 1.5, squash: 152 / 610, secs: 21, off: 0, back: true }, { sheet: 'fx-funnel', cols: 6, rows: 5, secs: 3.1, box: [1190 / 1.5, 200 / 1.5, 360, 490 / 1.5], blend: true }, { sheet: 'fx-flags', cols: 1, rows: 12, secs: 1.15, box: [0, 490, 1600, 220], blend: true }],
+      drift: [front('fx-wisp1', 260, 160, 1010, 1330, 560, 6.5, 0), front('fx-wisp2', 240, 180, 1180, 1620, 545, 7.5, 0.4), front('fx-wisp1', 220, 130, 1420, 1800, 580, 6, 0.7), front('fx-wisp3', 300, 130, 1090, 1560, 365, 5.5, 0.2), front('fx-wisp3', 260, 110, 1180, 1600, 290, 5, 0.65), front('fx-wisp4', 380, 170, 700, 1300, 210, 16, 0.3), front('fx-wisp4', 340, 150, 1500, 2100, 240, 17, 0.8)],
+      mist: [[430, 90, 0.35, 22], [480, 130, 0.3, 34]], parts: [['cyclone', 110, '#f4ecff'], ['snow', 40, '#ffffff']] },
     'stairs-of-the-sky': { mist: [[560, 180, 0.35, 80]], parts: [['motes', 22, '#fff2cf'], ['leaves', 8, '#d9c26a']] },
     'matrix-gate': { parts: [['snow', 26, '#e8fff6'], ['motes', 26, '#9dffd8']] },
     'aurex-summit': { parts: [['motes', 46, '#e6c8ff'], ['motes', 16, '#ffe08a']] },
@@ -94,6 +115,11 @@ window.FX = (() => {
       case 'pads': {   // slow rings opening around the lily pads
         p.h += dt * 0.17 * (0.7 + 0.5 * s); if (p.h > 1 || !p.pad) { if (p.pad) p.h = 0; p.pad = p.spots[Math.floor(R() * p.spots.length)]; } const [px, py, pr] = p.pad;
         for (const o of [0, 0.26, 0.5]) { const h = p.h - o; if (h <= 0) continue; g.globalAlpha = 0.62 * (1 - h) * Math.min(1, h * 7) * live; g.lineWidth = 1.6; g.beginPath(); g.ellipse(px, py, pr * (1.04 + 1.15 * h), pr * 0.42 * (1.1 + 1.15 * h), 0, 0, 6.283); g.stroke(); } } break;
+      case 'bolt': {   // now and then, far lightning inside the storm clouds
+        p.h += dt; if (!p.arc || p.h > p.next) { p.next = 7 + R() * 9; p.h = p.arc ? 0 : -3; let x = p.box[0] + R() * (p.box[2] - p.box[0]), y = p.box[1]; p.arc = [[x, y]]; while (y < p.box[3] * (0.75 + R() * 0.25)) { x += (R() - 0.5) * 34; y += 9 + R() * 16; p.arc.push([x, y]); } }
+        const a = p.h < 0 || p.h > 0.7 ? 0 : p.h < 0.09 ? 1 : p.h < 0.17 ? 0.15 : Math.max(0, 0.85 - (p.h - 0.17) * 1.7); if (!a) break;
+        const [x, y] = p.arc[0], gl = g.createRadialGradient(x, y + 30, 0, x, y + 30, 260); gl.addColorStop(0, `rgba(226,236,255,${0.42 * a})`); gl.addColorStop(1, 'rgba(226,236,255,0)'); g.globalAlpha = 1; g.fillStyle = gl; g.fillRect(x - 260, y - 230, 520, 520);
+        g.globalAlpha = a * 0.9; g.lineWidth = 1.8; g.beginPath(); p.arc.forEach(([u, v], i) => i ? g.lineTo(u, v) : g.moveTo(u, v)); g.stroke(); } break;
       case 'cyclone': { const y = 60 + p.h * 340, rr = (1 - p.h) ** 1.6 * 430 + 60, th = p.a + t * (0.5 + 1.1 * p.h); const back = Math.sin(th) < 0; dot(948 + Math.cos(th) * rr * (0.7 + 0.3 * s), y + Math.sin(th) * rr * 0.2, 1 + 1.6 * s, back ? 0.25 : 0.8); } break;
     }
   }
@@ -135,13 +161,13 @@ window.FX = (() => {
     requestAnimationFrame(frame);
     return st;
   }
-  function beam(g, [x, y], t, live) {
+  function beam(g, [x, y, size = 1], t, live) {
     for (const o of [0, Math.PI]) {
-      const th = t * 0.7 + o, dx = Math.cos(th), face = 0.5 + 0.5 * Math.sin(th), L = 1150 * dx, sp = 34 + 120 * face;
+      const th = t * 0.7 + o, dx = Math.cos(th), face = 0.5 + 0.5 * Math.sin(th), L = 1150 * size * dx, sp = (34 + 120 * face) * size;
       const gr = g.createLinearGradient(x, y, x + (L || 1), y);
       gr.addColorStop(0, `rgba(255,236,170,${0.55 * live})`); gr.addColorStop(1, 'rgba(255,236,170,0)');
       g.globalAlpha = 0.35 + 0.65 * face; g.fillStyle = gr;
-      g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + L, y - sp); g.lineTo(x + L, y + sp * 0.8); g.lineTo(x, y + 4); g.fill();
+      g.beginPath(); g.moveTo(x, y - 4 * size); g.lineTo(x + L, y - sp); g.lineTo(x + L, y + sp * 0.8); g.lineTo(x, y + 4 * size); g.fill();
     }
     g.globalAlpha = 1;
   }
@@ -151,14 +177,15 @@ window.FX = (() => {
     c.className = 'sprite'; c.style.cssText = `left:${x / 16}%;top:${y / 9}%;width:${bw / 16}%;height:${bh / 9}%;filter:${filter}`; host.appendChild(c);
     im.onload = () => {
       const fw = c.width = im.naturalWidth / s.cols, fh = c.height = im.naturalHeight / s.rows, g = c.getContext('2d');
-      const show = f => { shown = f; g.clearRect(0, 0, fw, fh); g.drawImage(im, (f % s.cols) * fw, Math.floor(f / s.cols) * fh, fw, fh, 0, 0, fw, fh); };
+      const put = f => g.drawImage(im, (f % s.cols) * fw, Math.floor(f / s.cols) * fh, fw, fh, 0, 0, fw, fh);
+      const show = f => { shown = f; g.clearRect(0, 0, fw, fh); put(Math.floor(f)); if (s.blend && f % 1 > 0.04) { g.globalAlpha = f % 1; put((Math.floor(f) + 1) % total); g.globalAlpha = 1; } };
       show(0); if (level < 0.01 || calm.matches) return;
       const speed = total / s.secs * (0.3 + 0.7 * level);
       const step = now => {
         if (!c.isConnected) return; requestAnimationFrame(step);
         if (document.hidden || document.documentElement.classList.contains('video-on')) { last = 0; return; }
         if (last) at = (at + Math.min(0.2, (now - last) / 1000) * speed) % total; last = now;
-        const f = Math.floor(at); if (f !== shown) show(f);
+        const f = s.blend ? Math.floor(at * 3) / 3 : Math.floor(at); if (f !== shown) show(f);
       };
       requestAnimationFrame(step);
     };
@@ -167,7 +194,7 @@ window.FX = (() => {
   // Cut-out pieces of the painting (windmill sails, whirlpools). Plain images, so even a TV stick turns them smoothly.
   function sprites(host, id, level, filter, src) {
     (SCENES[id]?.drift || []).forEach(d => {
-      const im = document.createElement('img'), secs = d.secs / (d.kind === 'cloud' ? 0.4 + 0.6 * level : 0.5 + 0.5 * level); im.className = 'drift ' + d.kind; im.alt = '';
+      const im = document.createElement('img'), secs = d.secs / (d.kind === 'cloud' ? 0.4 + 0.6 * level : 0.5 + 0.5 * level); im.className = 'drift ' + d.kind + (d.front ? ' front' : ''); im.alt = '';
       im.style.cssText = `left:${d.x / 24}%;top:${d.y / 13.5}%;width:${d.w / 24}%;height:${d.h / 13.5}%;filter:${filter};--dx:${(d.dx || 0) / d.w * 100}%;--dy:${(d.dy || 0) / d.h * 100}%;--op:${d.op || 1};${d.px !== undefined ? `transform-origin:${d.px}% ${d.py}%;` : ''}animation-duration:${secs}s;animation-delay:-${(d.at * secs).toFixed(2)}s`;
       if (level < 0.01) { im.style.animationPlayState = 'paused'; if (d.kind === 'cloud' || d.kind === 'wave') im.style.animationDelay = `-${((0.2 + d.at * 0.6) * secs).toFixed(2)}s`; if (d.kind === 'spray') im.style.animationDelay = `-${(0.2 * secs).toFixed(2)}s`; }
       im.src = `assets/${d.art}.${ASSET_FILES[d.art] || 'webp'}`; host.appendChild(im);
@@ -178,8 +205,8 @@ window.FX = (() => {
     (SCENES[id]?.sprites || []).forEach(s => {
       const w = document.createElement('div'), im = document.createElement('img');
       w.className = 'sprite'; w.style.cssText = `left:${(s.x - s.r) / 16}%;top:${(s.y - s.r) / 9}%;width:${s.r / 8}%;height:${s.r / 4.5}%;transform:scaleY(${s.squash || 1});filter:${filter}`;
-if (s.sheet) return flipbook(host, s, level, filter);
-      im.alt = ''; im.src = src(s.art); im.style.animationDuration = `${s.secs / (0.3 + 0.7 * level)}s`; im.style.animationDelay = `-${s.off / 10}s`;
+      if (s.sheet) return flipbook(host, s, level, filter);
+      im.alt = ''; if (s.back) im.className = 'back'; im.src = src(s.art); im.style.animationDuration = `${s.secs / (0.3 + 0.7 * level)}s`; im.style.animationDelay = `-${s.off / 10}s`;
       if (level < 0.01) im.style.animationName = 'none';
       w.appendChild(im); host.appendChild(w);
     });
