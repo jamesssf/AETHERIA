@@ -352,7 +352,7 @@ function render() {
   fn();
   if (key === lastScreen) app.querySelector('.screen')?.classList.add('nofade');
   lastScreen = key;
-  Music.setScene(view.screen === 'title' || ((view.screen === 'character' || view.screen === 'staff') && !S.introSeen) ? 'title' : { intro: 'prologue', journey: 'voyage', wake: 'awakening', shop: 'caravan' }[view.screen] || null);
+  Music.setScene(view.screen === 'title' ? 'title' : { intro: 'prologue', journey: 'voyage', wake: 'awakening', shop: 'caravan' }[view.screen] || null);
 }
 let lastScreen = '';
 // Closing a popup without its close button (a win, a jump elsewhere) must also lift the "video playing" pause,
@@ -506,6 +506,11 @@ function smoothPath(pts, upto = pts.length) {   // upto: draw only the first str
   }
   return d;
 }
+// What the remote has selected: a soft glow and a thin dark ring. If assets/cursor-dragon exists, the dragon coils around the spot instead.
+function selSVG(x, y, r) {
+  const art = typeof ASSET_FILES !== 'undefined' && ASSET_FILES['cursor-dragon'], k = r * 1.55;
+  return `<g class="sel"><circle cx="${x}" cy="${y}" r="${r * 1.75}" class="sel-glow"/>${art ? `<image class="sel-art" href="assets/cursor-dragon.${art}" x="${x - k}" y="${y - k}" width="${k * 2}" height="${k * 2}"/>` : `<circle cx="${x}" cy="${y}" r="${r * 0.92}" class="sel-line"/>`}</g>`;
+}
 function trailSVG(d, dim) {
   return `<path class="trail-under ${dim ? 'dim' : ''}" d="${d}"/><path class="trail ${dim ? 'dim' : ''}" d="${d}"/>`;
 }
@@ -514,7 +519,7 @@ function spotSVG({ x, y, label, sub, state, color, idx, here }) {
   const fill = locked ? '#3a404d' : done ? color : '#1a2030';
   return `<g class="spot ${here ? 'here ' : ''}${locked ? (S.explore ? 'locked peek' : 'locked') : ''}" data-idx="${idx}" tabindex="0">
     ${state === 'open' ? `<circle class="pulse" cx="${x}" cy="${y}" r="52" fill="none" stroke="${color}" stroke-width="4"/>` : ''}
-<g class="sel"><circle cx="${x}" cy="${y}" r="62" class="sel-back"/><circle cx="${x}" cy="${y}" r="62" class="sel-ring"/></g>
+${selSVG(x, y, 62)}
     <g class="ring"><circle cx="${x}" cy="${y}" r="44" fill="${fill}" stroke="${locked ? '#6b7280' : color}" stroke-width="6"/>
     <text x="${x}" y="${y + 10}" text-anchor="middle" font-size="30" fill="${done ? '#14200f' : '#f6f1e7'}" style="font-weight:800">${locked ? '&#128274;' : done ? '&#10003;' : idx + 1}</text></g>
     <text class="spot-label" x="${x}" y="${y + 84}" text-anchor="middle" font-size="30">${esc(label)}</text>
@@ -553,7 +558,7 @@ function renderWorld() {
       ${trailSVG(smoothPath(order))}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
-        <g class="sel"><circle cx="${vx}" cy="${vy}" r="88" class="sel-back"/><circle cx="${vx}" cy="${vy}" r="88" class="sel-ring"/></g>
+        ${selSVG(vx, vy, 88)}
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.png" x="${vx - 80}" y="${vy - 78}" width="160" height="135"/></g>
         <text class="spot-label" x="${vx}" y="${vy + 84}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 108}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
@@ -665,7 +670,7 @@ function renderBiome() {
     const fill = !done ? '#1a2030' : fade === 2 ? '#7d8796' : fade === 1 ? '#a9b8a0' : c.color;
     return `<g class="node ${fade ? 'faded' : ''} ${i === nextIdx ? 'pulse-target' : ''}" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
       ${i === nextIdx ? `<circle class="pulse" cx="${x}" cy="${y}" r="${42 * k}" fill="none" stroke="${c.color}" stroke-width="4"/>` : ''}
-      <g class="sel"><circle cx="${x}" cy="${y}" r="${50 * k}" class="sel-back"/><circle cx="${x}" cy="${y}" r="${50 * k}" class="sel-ring"/></g>
+      ${selSVG(x, y, 50 * k)}
       <g class="ring"><circle cx="${x}" cy="${y}" r="${34 * k}" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="5" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
       <text x="${x}" y="${y + 9 * k}" text-anchor="middle" font-size="${26 * k}" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>
       ${done ? `<text class="stars" x="${x}" y="${y + 56 * k}" text-anchor="middle" font-size="${20 * k}">${starStr(st)}</text>` : ''}</g>`;
@@ -675,7 +680,7 @@ function renderBiome() {
   const bossLabel = b.boss.kind === 'knot' ? 'STILL KNOT' : b.boss.kind === 'warden' ? 'WARDEN' : 'FINAL';
   const bossSVG = `<g class="node boss ${bossOpen && !freed && nextIdx < 0 ? 'pulse-target' : ''} ${bossOpen ? '' : S.explore ? 'locked peek' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
     ${bossOpen && !freed ? `<circle class="pulse" cx="${bx}" cy="${by}" r="${64 * bk}" fill="none" stroke="${bossCol}" stroke-width="5"/>` : ''}
-    <g class="sel"><circle cx="${bx}" cy="${by}" r="${74 * bk}" class="sel-back"/><circle cx="${bx}" cy="${by}" r="${74 * bk}" class="sel-ring"/></g>
+    ${selSVG(bx, by, 74 * bk)}
     <g class="ring"><circle cx="${bx}" cy="${by}" r="${54 * bk}" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
     <text x="${bx}" y="${by + 14 * bk}" text-anchor="middle" font-size="${38 * bk}" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
     <text class="spot-sub" x="${bx}" y="${by - 70 * bk}" text-anchor="middle" font-size="${20 * bk}">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;

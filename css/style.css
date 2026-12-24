@@ -371,13 +371,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lite .mist { animation: mist 60s linear infinite !important; }
 @keyframes mist { from { transform: translateX(-22.7%); } to { transform: translateX(22.7%); } }
 
-/* what the remote has selected: a wide gold ring with a dark edge, readable on any background */
+/* what the remote has selected: a soft glow with a thin dark ring */
 .sel { display: none; pointer-events: none; }
 .kb g.kbfocus > .sel { display: block; }
-.sel circle { fill: none; }
-.sel-back { stroke: #10131c; stroke-width: 20; }
-.sel-ring { stroke: #ffd257; stroke-width: 11; }
-.kb g.kbfocus > .spot-label { fill: #ffd257; }
+.sel-glow { fill: url(#selglow); transform-box: fill-box; transform-origin: center; animation: selbreathe 2.6s ease-in-out infinite; }
+@keyframes selbreathe { 50% { opacity: .72; transform: scale(1.06); } }
+.sel-line { fill: none; stroke: #0d1018; stroke-width: 5; opacity: .92; }
 .kb g.kbfocus .ring { transform: scale(1.12); filter: none; }
 
 /* star buttons: room for the highlight, which now stays inside the gap */
