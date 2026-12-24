@@ -50,10 +50,11 @@ windmill sails. Untouched originals of the edited paintings are in `art-src/`. T
 
 `tools/render_tracks.py` composes the songs in `audio/`; the list of songs is in the Music part of `js/game.js`.
 
-## The caravan
+## XP, levels and the caravan
 
-Prices and colors are in `SHOP` in `js/game.js`. Outfits are recolored in the browser through the `assets/dye-*.png` masks
-(`tools/dye_masks.py`); staff finishes and glows are painted onto the staff art. Rank uses XP earned; the shop uses XP earned minus XP spent.
+XP is spent at the caravan. Level and rank come from all XP ever earned, so they never drop (`levelStart`, `RANKS`, `wallet` in
+`js/game.js`). Prices and colors are in `SHOP`. Outfits are recolored in the browser through the `assets/dye-*.png` masks
+(`tools/dye_masks.py`); staff finishes and glows are painted onto the staff art.
 
 ## Run locally
 

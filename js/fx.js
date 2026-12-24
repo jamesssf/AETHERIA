@@ -30,7 +30,6 @@ window.FX = (() => {
     'travel-3-arrive': { parts: [['rise', 60, '#ffeeb0'], ['motes', 20, '#e6c8ff']] },
     'wake': { parts: [['rise', 70, '#ffe08a'], ['motes', 40, '#fff2c8']] },
   };
-  const lite = () => document.documentElement.classList.contains('lite');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const R = Math.random; let slow = false;   // set when a device can't keep up: particles then stay off
   function spawn(kind, box) {
@@ -61,12 +60,12 @@ window.FX = (() => {
   }
   function canvas(host, id, level) {
     const def = SCENES[id]; if (!def || calm.matches || slow) return;
-    const few = lite() ? 0.45 : 1, gap = lite() ? 48 : 30;   // TV sticks get fewer particles, drawn less often
+    const gap = 30;
     const c = document.createElement('canvas'); c.className = 'fxcanvas'; host.appendChild(c);
     const g = c.getContext('2d'); let W = 0;
     const size = () => { const r = host.getBoundingClientRect(); W = r.width; c.width = Math.max(1, Math.round(r.width)); c.height = Math.max(1, Math.round(r.height)); };
     size();
-    const ps = []; (def.parts || []).forEach(([k, n, col, box]) => { for (let i = 0; i < n * few; i++) ps.push([spawn(k, box), col]); });
+    const ps = []; (def.parts || []).forEach(([k, n, col, box]) => { for (let i = 0; i < n; i++) ps.push([spawn(k, box), col]); });
     const drops = []; (def.falls || []).forEach(f => { for (let i = 0; i < f[4] * 5; i++) drops.push({ f, u: R(), v: R(), s: 0.7 + R() * 0.6 }); });
     let avg = gap, seen = 0, last = 0, clock = R() * 20, shown = level;
     const st = { level };

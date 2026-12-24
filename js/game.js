@@ -62,7 +62,7 @@ const RANKS = [[0, 'Spark'], [400, 'Ember'], [1000, 'Flame'], [1800, 'Essence'],
 
 /* ---------------- state ---------------- */
 const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false, music: true, musicVol: 0.5,
-  stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60, lite: null, owned: {}, spent: 0, look: {} });
+  stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60, owned: {}, spent: 0, look: {} });
 let S = load();
 let view = { screen: 'title' };
 function load() {
@@ -73,13 +73,16 @@ function load() {
     return o;
   } catch (e) { return fresh(); }
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
+function save() { noteLevel(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
 
-/* ---------------- lite mode (TV sticks, low-power devices) ---------------- */
-const autoLite = () => matchMedia('(prefers-reduced-motion: reduce)').matches || /Android TV|AFT|BRAVIA|SMART-TV|SmartTV|GoogleTV|CrKey|\bTV\b|Leanback/i.test(navigator.userAgent)
-  || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
-const liteOn = () => S.lite === null ? autoLite() : S.lite;
-function applyLite() { document.documentElement.classList.toggle('lite', liteOn()); }
+// Say so when a level is gained, after the "+XP" message has had its moment.
+let knownLevel = 0;
+function noteLevel() {
+  if (typeof MOVES === 'undefined') return;
+  const n = level(); if (knownLevel && n > knownLevel) setTimeout(() => toast(`Level ${n}! You're a level ${n} ${rank()}.`), 2300);
+  knownLevel = n;
+}
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;   // the player's own device setting
 
 /* ---------------- helpers ---------------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -210,6 +213,7 @@ function applyArt(el, code, { key = false, attr = 'bg', plain = false } = {}) {
     else el.src = v || BLANK;
   };
   const ready = artReady[worn || code + (key ? ':k' : '')];
+  const want = el._want = {};   // only the newest request for this element may show, however long older ones take
   if (ready) { put(ready); el.dataset.real = '1'; return; }
   // The real image is a file we haven't loaded yet. Hide the drawn placeholder while it loads,
   // and only bring the placeholder back if the file turns out to be missing.
@@ -218,7 +222,7 @@ function applyArt(el, code, { key = false, attr = 'bg', plain = false } = {}) {
   el.dataset.fallback = fallback;
   if (!worn || !el.dataset.real) put('');
   (worn ? loadLook(code) : loadArt(code, key)).then(url => {
-    if (!el.isConnected) return;
+    if (!el.isConnected || el._want !== want) return;
     if (url) { put(url); el.dataset.real = '1'; } else if (!el.dataset.real) put(fallback);
   });
 }
@@ -308,6 +312,9 @@ function xp() {
   return x + (S.combos || 0) * XP_COMBO;
 }
 const rank = () => RANKS.filter(([min]) => xp() >= min).pop()[1];
+// Level and rank come from all XP ever earned. Spending at the caravan only lowers the XP you're holding (see wallet()).
+const levelStart = n => 15 * (n - 1) * (n + 2);        // 0, 60, 150, 270, 420, 600 ...
+const level = () => { let n = 1; while (xp() >= levelStart(n + 1)) n++; return n; };
 
 /* ---------------- practice: stars, fading, streak ---------------- */
 const starsOf = id => S.stars[id] || (S.done[id] ? 1 : 0);
@@ -373,7 +380,7 @@ function topbar({ back, title, sub, extra = '' }) {
     ${back ? `<button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button>` : ''}
     <div><div class="title">${esc(title)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
     ${extra}<div class="spacer"></div>
-    <span class="chip who"><span class="avatar" data-avatar></span>${esc(S.name || ch.name)} · ${rank()} · ${xp()} XP</span>
+    <span class="chip who"><span class="avatar" data-avatar></span>${esc(S.name || ch.name)} · Level ${level()} ${rank()} · ${wallet()} XP</span>
     <button class="chip streak" data-act="streak" title="Practice days in a row (one rest day is fine)">&#128293; ${streak()} day${streak() === 1 ? '' : 's'}</button>
     <button class="chip explore ${S.explore ? 'on' : ''}" data-act="explore" title="Look inside locked areas without unlocking them">&#128065; Explore ${S.explore ? 'on' : 'off'}</button>
     <button class="btn small primary" data-act="practice">Practice${fadingMoves().length ? ` · ${fadingMoves().length} fading` : ''}</button>
@@ -510,8 +517,8 @@ function smoothPath(pts, upto = pts.length) {   // upto: draw only the first str
 }
 // What the remote has selected: a soft glow and a thin dark ring. If assets/cursor-dragon exists, the dragon coils around the spot instead.
 function selSVG(x, y, r) {
-  const art = typeof ASSET_FILES !== 'undefined' && ASSET_FILES['cursor-dragon'], k = r * 1.72;   // the ring in the art opens to about 65% of its width
-  return `<g class="sel"><circle cx="${x}" cy="${y}" r="${r * 1.75}" class="sel-glow ${art ? 'dim' : ''}"/><circle cx="${x}" cy="${y}" r="${r * 0.92}" class="sel-line"/>${art ? `<image class="sel-art" href="assets/cursor-dragon.${art}" x="${x - k}" y="${y - k}" width="${k * 2}" height="${k * 2}"/>` : ''}</g>`;
+  const art = typeof ASSET_FILES !== 'undefined' && ASSET_FILES['cursor-dragon'], k = r * 1.34;   // the coil's opening just clears the node
+  return `<g class="sel"><circle cx="${x}" cy="${y}" r="${r * 1.7}" class="sel-glow ${art ? 'dim' : ''}"/>${art ? `<image class="sel-art" href="assets/cursor-dragon.${art}" x="${x - k}" y="${y - k}" width="${k * 2}" height="${k * 2}"/>` : ''}</g>`;
 }
 function trailSVG(d, dim) {
   return `<path class="trail-under ${dim ? 'dim' : ''}" d="${d}"/><path class="trail ${dim ? 'dim' : ''}" d="${d}"/>`;
@@ -560,7 +567,7 @@ function renderWorld() {
       ${trailSVG(smoothPath(order))}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
-        ${selSVG(vx, vy, 77)}
+        ${selSVG(vx, vy, 94)}
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.webp" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>
         <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
@@ -735,7 +742,7 @@ function bringToLife(b, now) {
   if (fx) fx.level = now.cp;
   if (covered) return;
   const done = b.nodes.map(n => isDone(n.id));
-  if (old && liteOn()) { if (old.at[0] !== now.at[0] || old.at[1] !== now.at[1]) walk(now.trail, old.at, now.at); }
+  if (old && calmMotion()) { if (old.at[0] !== now.at[0] || old.at[1] !== now.at[1]) walk(now.trail, old.at, now.at); }
   else if (old) {
     if (now.freed && !old.freed) {
       // The boss just fell: color sweeps out from where it stood.
@@ -917,7 +924,7 @@ function victory(ci, bi) {
   const c = DATA[ci], b = c.biomes[bi], kind = b.boss.kind;
   clearModal();
   if (kind !== 'knot') $('#toast').hidden = true;   // don't cover the scene's buttons
-  if (kind === 'warden') return go('journey', { j: ci, stage: liteOn() ? 0 : -1 });
+  if (kind === 'warden') return go('journey', { j: ci, stage: calmMotion() ? 0 : -1 });
   if (kind === 'final') return go('wake');
   if (kind === 'knot') return knotBanner(ci, bi);
   const nextC = DATA[ci + 1];
@@ -944,7 +951,6 @@ function openSettings() {
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
       <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><button class="btn small" data-act="nextsong">Next song</button><span class="muted">Now playing: <b id="nowplaying">${Music.title || 'nothing yet'}</b></span></div>
       <div class="settings-row"><label>Remote test</label><span class="muted">Press any button on your remote: <b id="lastkey" style="color:var(--gold)">${Remote.lastKey || 'nothing yet'}</b></span></div>
-      <div class="settings-row"><label for="lite">Lite mode</label><input id="lite" type="checkbox" ${liteOn() ? 'checked' : ''}><span class="muted">For TV sticks and slower devices: lighter effects, so videos play smoothly. ${S.lite === null ? '(Set automatically for this device.)' : ''}</span></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
       <div class="settings-row"><label>Story</label><button class="btn small" data-act="intro">Replay intro</button>${JOURNEYS.map((jr, k) => S.freed[DATA[k].biomes.slice(-1)[0].id] ? `<button class="btn small" data-journey="${k}">${jr.short}</button>` : '').join('')}<button class="btn small" data-act="title">Title screen</button></div>
@@ -956,7 +962,6 @@ function openSettings() {
   r.querySelector('#mus').onchange = e => { S.music = e.target.checked; save(); if (S.music) Music.start(); else Music.stop(); };
   r.querySelector('#musvol').oninput = e => { S.musicVol = +e.target.value; save(); Music.setVolume(); };
   r.querySelector('[data-act=nextsong]').onclick = () => { if (!S.music) { S.music = true; r.querySelector('#mus').checked = true; save(); } if (Music.playing) Music.next(); else Music.start(); };
-  r.querySelector('#lite').onchange = e => { S.lite = e.target.checked; save(); applyLite(); };
   r.querySelector('#unlock').onchange = e => { S.explore = e.target.checked; save(); };
   r.querySelector('#unlockall').onchange = e => {
     if (e.target.checked && !confirm('Unlock every area and boss? The normal path asks you to earn each one. You can turn this back off any time; your progress is kept either way.')) { e.target.checked = false; return; }
@@ -1354,29 +1359,35 @@ function renderShop() {
     <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Caravan</div><p id="patter">&ldquo;Nothing here makes you dance better. It only makes them look twice.&rdquo;</p></div><div class="purse"><b>${money}</b><span>XP to spend</span></div></div>
       <div class="tabs">${Object.keys(SHOP).map(k => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${SHOP[k].title}</button>`).join('')}</div>
       <div class="wares">${card('', shop.none, 0)}${shop.items.map(x => card(...x)).join('')}</div>
-      <div class="muted shopnote">Your rank counts all the XP you've ever earned. Spending never lowers it.</div></div></div>`;
+      <div class="buybar"><span id="picked">Choose something to try it on.</span><button class="btn primary" data-act="buy" disabled>Buy</button></div>
+      <div class="muted shopnote">Level ${level()} ${rank()}. Buying uses up XP, but your level and rank never go down.</div></div></div>`;
   applyArt($('#bg'), 'bio-bridgewood'); dressToken();
   const say = t => { $('#patter').textContent = t; };
-  let armed = null;
+  let picked = null;
+  const buy = app.querySelector('[data-act=buy]'), note = $('#picked');
   const preview = id => { tryOn = Object.assign({}, S.look, { [tab]: id }); dressToken(); };
-  const disarm = () => { if (armed) { armed.classList.remove('armed'); armed.querySelector('span').textContent = armed.dataset.price; armed = null; } };
+  const wear = (id, words) => {
+    S.look = Object.assign({}, S.look, { [tab]: id }); save(); tryOn = null; renderShop(); $('#patter').textContent = words;
+    if (Remote.on) Remote.focus(app.querySelector(`[data-ware="${id}"]`));
+  };
   app.querySelectorAll('[data-ware]').forEach(b => {
     const id = b.dataset.ware, it = id && shopItem(tab, id), own = !id || S.owned[tab + ':' + id];
-    b.dataset.price = b.querySelector('span').textContent;
-    b.onfocus = b.onmouseenter = () => { if (armed && armed !== b) disarm(); preview(id); };
+    b.onfocus = b.onmouseenter = () => preview(id);
     b.onclick = () => {
-      preview(id);
-      if (!own) {
-        if (it[2] > money) return say(`“${it[1]} is ${it[2]} XP. You're ${it[2] - money} short. Learn a move or two and come back!”`);
-        if (armed !== b) { disarm(); armed = b; b.classList.add('armed'); b.querySelector('span').textContent = `Buy for ${it[2]}?`; return say(`“${it[1]}! A fine eye. Press again and it's yours.”`); }
-        S.spent = (S.spent || 0) + it[2]; S.owned[tab + ':' + id] = true;
-      }
-      S.look = Object.assign({}, S.look, { [tab]: id }); save(); tryOn = null; view.focus = id; renderShop(); lastScreen = '';
-      $('#patter').textContent = own ? '“Suits you.”' : `“A pleasure! ${it[1]} looks like it was made for you.”`;
-      const again = app.querySelector(`[data-ware="${id}"]`); if (Remote.on) Remote.focus(again);
+      if (own) return wear(id, '“Suits you.”');
+      picked = id; preview(id); app.querySelectorAll('.ware').forEach(x => x.classList.toggle('picked', x === b));
+      const short = it[2] - money;
+      note.innerHTML = `<b>${it[1]}</b> · ${it[2]} XP`; buy.disabled = short > 0; buy.textContent = short > 0 ? `${short} XP short` : `Buy for ${it[2]} XP`;
+      say(short > 0 ? `“${it[1]}! Learn a move or two and come back. I'll hold it for you.”` : `“${it[1]}! A fine eye.”`);
+      if (short <= 0 && Remote.on) Remote.focus(buy);
     };
   });
-  app.querySelector('.wares').onmouseleave = () => { disarm(); preview(cur); };
+  buy.onclick = () => {
+    const it = picked && shopItem(tab, picked); if (!it || it[2] > wallet()) return;
+    S.spent = (S.spent || 0) + it[2]; S.owned[tab + ':' + picked] = true;
+    wear(picked, `“A pleasure! ${it[1]} is yours.” ${wallet()} XP left.`);
+  };
+  app.querySelector('.wares').onmouseleave = () => preview(picked || cur);
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tryOn = null; view.tab = b.dataset.tab; renderShop(); if (Remote.on) Remote.focus(app.querySelector('.ware.worn') || app.querySelector('.ware')); });
   app.querySelector('[data-act=back]').onclick = () => go('world');
 }
@@ -1396,7 +1407,6 @@ function boatSVG() {
     <path d="M180 60 q12 -14 2 -26 q-8 8 -10 20" fill="#7a5230" stroke="#3a2614" stroke-width="2"/></svg>`);
 }
 
-applyLite();
 /* ---------------- focus music: seven calm pieces that take turns (made by tools/render_tracks.py) ---------------- */
 const Music = (() => {
   // Finished recordings, a few minutes each, shuffled. Playing a file is far lighter than making sound live, so TV sticks stay smooth.
@@ -1552,7 +1562,7 @@ window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { las
   if (S.char) loadLook('char-' + S.char); if (S.staff) loadLook('staff-' + S.staff);
   app.innerHTML = '<div class="screen boot"><div class="boot-msg">Loading&hellip;</div></div>';
   let started = false;
-  const start = () => { if (started) return; started = true; render(); if (S.music) Music.start(); prefetchArt(order); };
+  const start = () => { if (started) return; started = true; knownLevel = level(); render(); if (S.music) Music.start(); prefetchArt(order); };
   Promise.all(first.map(([c, k]) => loadArt(c, k))).then(start);
   setTimeout(start, 6000);
 })();
