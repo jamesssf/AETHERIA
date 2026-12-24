@@ -557,7 +557,7 @@ function renderWorld() {
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.png" x="${vx - 80}" y="${vy - 78}" width="160" height="135"/></g>
         <text class="spot-label" x="${vx}" y="${vy + 84}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 108}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); Living.attach($('#mapimg'), 'map-world');
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken();
   wireTopbar(app, null);
   app.querySelector('.caravan').onclick = () => go('shop');
   app.querySelectorAll('.spot').forEach(g => {
@@ -589,7 +589,7 @@ function renderContinent() {
       ${trailSVG(smoothPath(pts), true)}${trailSVG(smoothPath(pts, freedUpTo))}
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); Living.attach($('#mapimg'), 'map-' + c.id);
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken();
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -723,10 +723,9 @@ let seen = null;
 function bringToLife(b, now) {
   const frame = app.querySelector('.frame'), art = $('#bioimg');
   FX.sprites(frame, b.id, now.cp, now.filter, code => `assets/${code}.png`);
-  const covered = !!modalRoot.innerHTML, id = 'bio-' + b.id + (now.freed && b.boss.kind === 'final' ? '-awake' : ''), old = seen && seen.id === b.id ? seen : null;
+  const covered = !!modalRoot.innerHTML, old = seen && seen.id === b.id ? seen : null;
   const fx = FX.canvas(frame, b.id, old && !covered ? old.cp : now.cp);
   if (fx) fx.level = now.cp;
-  Living.attach(art, id, { live: now.cp, filter: now.filter, from: old && !covered && !(now.freed && !old.freed) ? { live: old.cp, filter: old.filter } : null });
   if (covered) return;
   const done = b.nodes.map(n => isDone(n.id));
   if (old && liteOn()) { if (old.at[0] !== now.at[0] || old.at[1] !== now.at[1]) walk(now.trail, old.at, now.at); }
@@ -734,7 +733,7 @@ function bringToLife(b, now) {
     if (now.freed && !old.freed) {
       // The boss just fell: color sweeps out from where it stood.
       const veil = document.createElement('div'); veil.className = 'artlayer'; veil.style.cssText = `background-image:${art.style.backgroundImage};filter:${old.filter}`;
-      (art.parentNode.querySelector('.living') || art).after(veil); art.style.filter = now.filter;
+      art.after(veil); art.style.filter = now.filter;
       const at = `${now.boss[0] / 16}% ${now.boss[1] / 9}%`, t0 = performance.now();
       const step = t => { const k = Math.min(1, (t - t0) / 2200), r = 130 * k * k * (3 - 2 * k); const m = `radial-gradient(circle at ${at}, transparent ${r - 6}%, #000 ${r}%)`; veil.style.maskImage = m; veil.style.webkitMaskImage = m; if (k < 1 && veil.isConnected) requestAnimationFrame(step); else veil.remove(); };
       requestAnimationFrame(step);

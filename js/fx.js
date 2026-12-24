@@ -32,7 +32,7 @@ window.FX = (() => {
   };
   const lite = () => document.documentElement.classList.contains('lite');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const R = Math.random;
+  const R = Math.random; let slow = false;   // set when a device can't keep up: particles then stay off
   function spawn(kind, box) {
     const [x0, y0, x1, y1] = box || [0, 0, 1600, 900];
     return { kind, box: [x0, y0, x1, y1], x: x0 + R() * (x1 - x0), y: y0 + R() * (y1 - y0), s: 0.5 + R(), ph: R() * 6.28, a: R() * 6.28, r: 60 + R() * 420, h: R() };
@@ -60,7 +60,7 @@ window.FX = (() => {
     }
   }
   function canvas(host, id, level) {
-    const def = SCENES[id]; if (!def || calm.matches || window.Living?.tired > 0) return;
+    const def = SCENES[id]; if (!def || calm.matches || slow) return;
     const few = lite() ? 0.45 : 1, gap = lite() ? 48 : 30;   // TV sticks get fewer particles, drawn less often
     const c = document.createElement('canvas'); c.className = 'fxcanvas'; host.appendChild(c);
     const g = c.getContext('2d'); let W = 0;
@@ -68,12 +68,13 @@ window.FX = (() => {
     size();
     const ps = []; (def.parts || []).forEach(([k, n, col, box]) => { for (let i = 0; i < n * few; i++) ps.push([spawn(k, box), col]); });
     const drops = []; (def.falls || []).forEach(f => { for (let i = 0; i < f[4] * 5; i++) drops.push({ f, u: R(), v: R(), s: 0.7 + R() * 0.6 }); });
-    let last = 0, clock = R() * 20, shown = level;
+    let avg = gap, seen = 0, last = 0, clock = R() * 20, shown = level;
     const st = { level };
     const frame = now => {
       if (!c.isConnected) return;
       requestAnimationFrame(frame);
       if (now - last < gap || document.hidden || document.documentElement.classList.contains('video-on')) return;
+      if (last && now - last < 1000) { avg += (now - last - avg) * 0.05; if (++seen > 60 && avg > gap + 60) { slow = true; return c.remove(); } }
       const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
       if (Math.abs(host.clientWidth - W) > 1) size();
       shown += (st.level - shown) * Math.min(1, dt * 1.2);

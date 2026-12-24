@@ -366,7 +366,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .kb-btns { flex-wrap: nowrap; }
 @media (max-width: 700px) { .knot-banner { flex-wrap: wrap; } }
 
-.living { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .6s; }
 .sprite img.still { animation: none !important; }
 .mist { position: absolute; left: -60%; width: 220%; pointer-events: none; animation: mist 60s linear infinite; background: radial-gradient(ellipse 14% 50% at 12% 50%, #fff, transparent), radial-gradient(ellipse 18% 42% at 33% 56%, #fff, transparent), radial-gradient(ellipse 14% 50% at 62% 50%, #fff, transparent), radial-gradient(ellipse 18% 42% at 83% 56%, #fff, transparent); }
 .lite .mist { animation: mist 60s linear infinite !important; }
