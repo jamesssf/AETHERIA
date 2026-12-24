@@ -1,0 +1,131 @@
+"""Composes and renders the rotating focus music (stereo MP3s in audio/). Each piece: its own key, pulse, instruments and a short
+theme that returns, with layers entering and leaving. Run: python3 tools/render_tracks.py [name ...]"""
+import numpy as np, sys, os, subprocess, functools
+from scipy.signal import fftconvolve, butter, sosfilt
+SR = 44100; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'audio')
+hz = lambda m: 440 * 2 ** ((m - 69) / 12); T = lambda d: np.arange(int(d * SR)) / SR
+def lp(x, f, o=2): return sosfilt(butter(o, f, 'low', fs=SR, output='sos'), x)
+def hp(x, f): return sosfilt(butter(2, f, 'high', fs=SR, output='sos'), x)
+def decay(m, d, parts, a=.004): # struck or plucked: (ratio, level, decay rate)
+    t = T(d); x = sum(l * np.sin(2 * np.pi * hz(m) * r * t + r) * np.exp(-t * k) for r, l, k in parts if hz(m) * r < 9000)
+    return x * np.minimum(1, t / a) * np.minimum(1, (d - t) / .08)
+@functools.lru_cache(None)
+def voice(kind, m, d):
+    if kind == 'harp': return decay(m, 3.2, [(k, k ** -1.4, .9 + .75 * k) for k in range(1, 9)])
+    if kind == 'felt': return lp(decay(m, 4.5, [(k * (1 + .0004 * k * k), k ** -1.7, .55 + .4 * k) for k in range(1, 9)], .012), 1700)
+    if kind == 'kalimba': return decay(m, 2.2, [(1, 1, 2.6), (2, .12, 4), (5.42, .22, 11), (8.9, .06, 18)], .002)
+    if kind == 'marimba': return decay(m, 1.4, [(1, 1, 4.2), (3.98, .28, 12), (9.2, .06, 25)], .003)
+    if kind == 'bell': return decay(m, 6, [(1, .9, .75), (2.01, .3, 1.1), (2.76, .28, 1.5), (5.4, .1, 2.8)], .006)
+    if kind == 'keys':
+        t = T(min(4, d + 1.6)); f = hz(m); return np.sin(2 * np.pi * f * t + 1.1 * np.exp(-3 * t) * np.sin(2 * np.pi * f * t)) * np.exp(-t * .9) * (1 + .12 * np.sin(2 * np.pi * 4.2 * t)) * np.minimum(1, t / .006) * np.minimum(1, (t[-1] - t) / .4)
+    if kind == 'flute':
+        t = T(d + .5); vib = .0045 * np.sin(2 * np.pi * 4.8 * t) * np.clip((t - .35) / .6, 0, 1); ph = 2 * np.pi * np.cumsum(hz(m) * (1 + vib)) / SR
+        br = lp(np.random.default_rng(m).normal(0, 1, len(t)), 2500) * .05
+        return (np.sin(ph) + .16 * np.sin(2 * ph) + .06 * np.sin(3 * ph) + br) * np.minimum(1, t / .12) * np.clip((d + .5 - t) / .5, 0, 1)
+    if kind == 'bass': t = T(d); return (np.sin(2 * np.pi * hz(m) * t) + .22 * np.sin(4 * np.pi * hz(m) * t)) * np.minimum(1, t / .03) * np.exp(-t * .5) * np.minimum(1, (d - t) / .15)
+    if kind == 'drum': t = T(.7); return np.sin(2 * np.pi * (62 * t + 9 * (1 - np.exp(-t * 26)))) * np.exp(-t * 7.5)
+    if kind == 'tap': t = T(.16); return hp(lp(np.random.default_rng(5).normal(0, 1, len(t)), 3200), 500) * np.exp(-t * 48)
+    if kind == 'shaker': t = T(.13); return hp(np.random.default_rng(6).normal(0, 1, len(t)), 5200) * np.exp(-t * 40) * np.minimum(1, t / .02) * .5
+@functools.lru_cache(None)
+def pad(m, d, side, bright):
+    t = T(d + 3); f = hz(m); x = 0
+    for det in (-6, 5) if side else (-4, 7):
+        g = f * 2 ** (det / 1200); x = x + sum(k ** -(2.3 - bright) * np.sin(2 * np.pi * g * k * t + det + k + side) for k in range(1, 7))
+    return x * np.clip(t / 2.6, 0, 1) * np.clip((d + 3 - t) / 3, 0, 1) * (1 + .1 * np.sin(2 * np.pi * .11 * t + side * 2 + m))
+
+class Piece:
+    def __init__(s, secs, seed): s.N = int((secs + 7) * SR); s.d = np.zeros((2, s.N)); s.w = np.zeros((2, s.N)); s.r = np.random.default_rng(seed); s.secs = secs
+    def put(s, x, at, vol, pan=0, wet=.3):
+        i = int(max(0, at) * SR); n = min(len(x), s.N - i)
+        if n <= 0: return
+        for c, g in ((0, np.cos((pan + 1) * np.pi / 4)), (1, np.sin((pan + 1) * np.pi / 4))): y = x[:n] * vol * g; s.d[c, i:i + n] += y; s.w[c, i:i + n] += y * wet
+    def note(s, k, m, at, d=1., vol=.1, pan=0, wet=.35): s.put(voice(k, int(m), round(float(d), 3)), at + s.r.normal(0, .007), vol * s.r.uniform(.85, 1.08), pan, wet)
+    def pads(s, ch, at, d, vol, bright=0):
+        for m in ch:
+            for c in (0, 1): i = int(at * SR); x = pad(m, round(d, 3), c, bright); n = min(len(x), s.N - i); s.d[c, i:i + n] += x[:n] * vol; s.w[c, i:i + n] += x[:n] * vol * .5
+    def done(s, name, top=5200, room=2.8):
+        t = T(room); g = np.random.default_rng(9); o = []
+        for c in (0, 1): ir = lp(g.normal(0, 1, len(t)), 3600) * np.exp(-t * 6.9 / room) * np.minimum(1, t / .015); ir /= np.sqrt((ir ** 2).sum()); o.append(s.d[c] + fftconvolve(s.w[c], ir)[:s.N] * .95)
+        x = hp(lp(np.array(o), top), 35); x *= 10 ** (-20.5 / 20) / np.sqrt((x ** 2).mean()); x = np.tanh(x * 1.1) / 1.1
+        t = np.arange(s.N) / SR; x *= np.clip(t / 3, 0, 1) * np.clip((s.secs + 6.5 - t) / 6, 0, 1); x *= min(1, .85 / np.abs(x).max())
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', f'{OUT}/{name}.mp3'], input=(x.T * 32767).astype('<i2').tobytes(), check=True)
+        print(name, round(s.N / SR), 's peak', round(np.abs(x).max(), 2))
+def theme(r, scale, rhythm, start):   # a short singable line: small steps, a leap now and then, home at the end
+    i = start; out = []
+    for k, (b, d) in enumerate(rhythm): out.append((b, d, scale[i])); i = int(np.clip(i + r.choice([-2, -1, -1, 1, 1, 2, 3], p=[.1, .22, .18, .2, .15, .1, .05]), 0, len(scale) - 1))
+    return out
+
+def meadow():      # Meadow Waltz: harp in three, flute theme, D major
+    bt = 60 / 92; bar = 3 * bt; n = 76; p = Piece(n * bar, 11); C = [[50, 57, 62, 66, 69], [47, 54, 62, 66, 71], [43, 55, 59, 62, 67], [45, 52, 61, 64, 69], [50, 57, 62, 66, 69], [52, 55, 59, 64, 67], [43, 55, 59, 62, 66], [45, 57, 61, 64, 67]]
+    S = [69, 71, 74, 76, 78, 81, 83]; A = theme(p.r, S, [(0, 2, ), (2, 1), (3, 2), (5, 1), (6, 3), (9, 1), (10, 1), (11, 1)], 2); B = theme(p.r, S, [(0, 3), (3, 1.5), (4.5, 1.5), (6, 2), (8, 1), (9, 3)], 4)
+    for b in range(n):
+        c = C[b % 8]; t = b * bar; 
+        if b % 2 == 0: p.pads(c[1:4], t, bar * 2, .010 if 24 <= b < 60 else .007)
+        for k, i in enumerate([0, 2, 3, 4, 3, 2]): p.note('harp', c[i], t + k * bt / 2, vol=.10 if k else .15, pan=-.35 + k * .12)
+        if b % 4 == 0 and (12 <= b < 36 or 48 <= b < 68):
+            for q, d, m in (A if (b // 4) % 4 != 2 else B): p.note('flute', m, t + q * bt, d * bt * .95, .055, .2, .6)
+        if 36 <= b < 48 and b % 2 == 0: p.note('bell', c[4] + 12, t + bt, vol=.05, pan=.4, wet=.7)
+    p.done('meadow')
+def tide():        # Low Tide: kalimba, marimba and a soft hand drum, F pentatonic, gentle groove
+    bt = 60 / 84; bar = 4 * bt; n = 52; p = Piece(n * bar, 23); C = [[41, 53, 57, 60, 67], [46, 53, 58, 62, 65], [38, 53, 57, 60, 65], [36, 52, 55, 60, 67]]
+    S = [65, 67, 69, 72, 74, 77, 79]; A = theme(p.r, S, [(0, 1), (1.5, .5), (2, 1), (3.5, .5), (4, 1.5), (5.5, 1), (6.5, 1)], 3); B = theme(p.r, S, [(0, .5), (.5, .5), (1.5, 1), (3, 1), (4.5, .5), (5, 2)], 5)
+    for b in range(n):
+        c = C[(b // 2) % 4]; t = b * bar; full = 8 <= b < 24 or 30 <= b < 46
+        if b % 2 == 0: p.pads(c[1:4], t, bar * 2, .008)
+        for k, i in enumerate([1, 3, 2, 4, 1, 3, 4, 2]):
+            if k != 6 or b % 2: p.note('marimba', c[i], t + k * bt / 2 + (.03 if k % 2 else 0), vol=.075, pan=-.4 if k % 2 else -.15)
+        for q in (0, 2.5): p.note('bass', c[0], t + q * bt, 1.4 * bt, .16, 0, .05)
+        if full:
+            for q in (0, 1.5, 2.5): p.note('drum', 0, t + q * bt, vol=.20 if q == 0 else .12, wet=.12)
+            for q in (1, 3): p.note('tap', 0, t + q * bt, vol=.035, pan=.25)
+            for q in range(8): p.note('shaker', 0, t + (q * .5 + (.06 if q % 2 else 0)) * bt, vol=.022 if q % 2 else .013, pan=.5, wet=.1)
+        if b % 2 == 0 and 4 <= b < 48 and b % 8 != 6:
+            for q, d, m in (B if b % 8 == 4 else A): p.note('kalimba', m, t + q * bt, vol=.11, pan=.25, wet=.45)
+    p.done('tide', 6500, 2.0)
+def snow():        # First Snow: felt piano alone in a big quiet room, A minor / C major
+    bt = 60 / 63; bar = 4 * bt; n = 40; p = Piece(n * bar, 31); C = [[45, 52, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62], [45, 52, 60, 64], [38, 53, 57, 62], [41, 53, 57, 60], [40, 52, 56, 59]]
+    S = [69, 71, 72, 74, 76, 79, 81]; A = theme(p.r, S, [(0, 1.5), (1.5, .5), (2, 2), (4, 1), (5, 1), (6, 2)], 4); B = theme(p.r, S, [(.5, .5), (1, 1), (2, 1), (3, 1), (4, 3)], 2)
+    for b in range(n):
+        c = C[b % 8]; t = b * bar
+        for k, i in enumerate([0, 1, 2, 3, 2, 1]): p.note('felt', c[i], t + k * bt * 2 / 3, vol=.17 if k == 0 else .085, pan=-.25, wet=.5)
+        if b % 2 == 0 and b >= 4 and b % 16 < 13:
+            for q, d, m in (A if (b // 2) % 4 < 2 else B): p.note('felt', m, t + q * bt, vol=.16, pan=.2, wet=.6)
+        if 16 <= b < 34 and b % 2 == 0: p.pads([c[0] + 12, c[2], c[3]], t, bar * 2, .009)
+        if b % 4 == 3: p.note('bell', c[2] + 24, t + 2 * bt, vol=.028, pan=.5, wet=.9)
+    p.done('snow', 4200, 4.0)
+def drift():       # Sky Drift: slow glass bells over wide pads, E lydian, almost no pulse
+    bar = 8.0; n = 19; p = Piece(n * bar, 47); C = [[40, 52, 59, 64, 68], [42, 54, 61, 64, 70], [37, 52, 56, 64, 71], [45, 52, 57, 64, 68]]; S = [71, 73, 76, 78, 80, 83, 85, 88]
+    for b in range(n):
+        c = C[b % 4]; t = b * bar; p.pads(c[1:], t, bar, .013, .25); p.put(pad(c[0], bar, 0, 0), t, .035, 0, .1); at = t + p.r.uniform(.2, 1.2); i = int(p.r.integers(2, 6))
+        while at < t + bar - .3: p.note('bell', S[i], at, vol=.06, pan=p.r.uniform(-.6, .6), wet=.8); i = int(np.clip(i + p.r.integers(-2, 3), 0, 7)); at += p.r.choice([.75, 1.5, 1.5, 2.25])
+        if b % 4 in (1, 3) and b > 2: p.note('flute', c[4] + 0, t + 1, 5.5, .035, -.2, .8)
+    p.done('drift', 5000, 4.5)
+def lantern():     # Lantern Beat: warm electric keys over a slow soft beat, G major sevenths
+    bt = 60 / 74; bar = 4 * bt; n = 46; p = Piece(n * bar, 59); C = [[43, 54, 59, 62, 66], [40, 55, 59, 62, 66], [45, 55, 60, 64, 67], [38, 54, 57, 60, 64]]; S = [67, 69, 71, 74, 76, 79, 81]
+    A = theme(p.r, S, [(.5, .5), (1, 1), (2.5, .5), (3, 1.5), (5, .5), (5.5, 1.5)], 3); B = theme(p.r, S, [(0, 1.5), (2, .5), (2.5, 1), (4, 2.5)], 4)
+    for b in range(n):
+        c = C[b % 4]; t = b * bar; beat = 4 <= b < 22 or 26 <= b < 42
+        for q, v in ((0, .07), (2.5, .05)):
+            for j, m in enumerate(c[1:]): p.note('keys', m, t + q * bt + j * .018, 1.8 * bt, v, -.3 + j * .2, .3)
+        p.note('bass', c[0], t, 2 * bt, .17, 0, .04); p.note('bass', c[0] + (7 if b % 2 else 0), t + 2.5 * bt, bt, .12, 0, .04)
+        if beat:
+            for q in (0, 2.25 if b % 2 else 2.5): p.note('drum', 0, t + q * bt, vol=.26, wet=.06)
+            for q in (1, 3): p.note('tap', 0, t + q * bt + .012, vol=.075, wet=.3)
+            for q in range(8): p.note('shaker', 0, t + (q * .5 + (.09 if q % 2 else 0)) * bt, vol=.016, pan=.4, wet=.1)
+        if b % 2 == 0 and b >= 6 and b % 12 < 10:
+            for q, d, m in (A if b % 4 == 0 else B): p.note('felt' if b < 26 else 'kalimba', m, t + q * bt, vol=.13, pan=.25, wet=.5)
+    p.done('lantern', 5200, 1.8)
+def ember():       # Ember Walk: plucked pattern in seven over a drone, D dorian, a little mysterious
+    e = 60 / 132; bar = 7 * e; n = 52; p = Piece(n * bar, 71); C = [[38, 50, 57, 62, 65], [38, 50, 57, 60, 64], [36, 52, 55, 60, 67], [43, 50, 55, 59, 65]]; S = [69, 71, 72, 74, 77, 79, 81]
+    A = theme(p.r, S, [(0, 3), (3, 2), (5, 2), (7, 4), (11, 3)], 3); B = theme(p.r, S, [(0, 2), (2, 1), (3, 4), (7, 2), (9, 5)], 5)
+    for b in range(n):
+        c = C[(b // 2) % 4]; t = b * bar
+        if b % 2 == 0: p.pads([c[1], c[2]], t, bar * 2, .011)
+        for k, i in enumerate([1, 3, 4, 2, 3, 4, 3]): p.note('harp', c[i] + (12 if k == 2 and b % 4 == 3 else 0), t + k * e, vol=.13 if k in (0, 3, 5) else .08, pan=(-.4, .1, .35)[k % 3])
+        if 6 <= b < 44 and not 24 <= b < 28:
+            for q, v in ((0, .2), (3, .11), (5, .13)): p.note('drum', 0, t + q * e, vol=v, wet=.2)
+        if b % 2 == 0 and b >= 8 and b % 16 < 13:
+            for q, d, m in (A if (b // 2) % 3 else B): p.note('flute' if (b // 16) % 2 == 0 else 'bell', m, t + q * e, d * e * .95, .055, .15, .6)
+    p.done('ember', 5600, 2.6)
+for f in (meadow, tide, snow, drift, lantern, ember):
+    if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f(); voice.cache_clear(); pad.cache_clear()

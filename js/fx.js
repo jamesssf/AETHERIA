@@ -6,7 +6,7 @@ window.FX = (() => {
     'title': { parts: [['motes', 34, '#ffe9b0']] },
     'windmill-meadows': { sprites: [mill(906, 299, 150), mill(557, 297, 58), mill(679, 324, 42), mill(1137, 352, 56), mill(1985, 283, 106)], parts: [['pollen', 26, '#fffbe0']] },
     'twin-falls': { falls: [[286, 128, 426, 465, 9], [522, 128, 632, 400, 7]], parts: [['pollen', 14, '#f4ffd8']] },
-    'mirror-lake': { parts: [['pollen', 18, '#ffffff'], ['glint', 16, '#ffffff', [600, 420, 1230, 560]]] },
+    'mirror-lake': { sprites: [{ art: 'fx-wheel', x: 1302.2, y: 646.2, r: 55.6, squash: 1.164, secs: 16, off: 0 }, { art: 'fx-wheel-front', box: [1226.7, 560, 180, 160] }], parts: [['pollen', 18, '#ffffff'], ['glint', 16, '#ffffff', [600, 420, 1230, 560]]] },
     'bridgewood': { parts: [['leaves', 20, '#b9d36a'], ['fireflies', 14, '#ffe98a']] },
     'lighthouse-point': { beam: [481, 145], parts: [['glint', 22, '#ffe2b0', [0, 260, 420, 600]]] },
     'tidepools': { parts: [['glint', 24, '#fff0dc', [780, 260, 1600, 420]], ['pollen', 10, '#ffe0c8']] },
@@ -17,11 +17,11 @@ window.FX = (() => {
     'corkscrew-caves': { parts: [['motes', 30, '#8fe9ff']] },
     'pivot-isles': { parts: [['glint', 34, '#ffe0a8', [0, 380, 1600, 860]], ['fireflies', 10, '#ffd27a']] },
     'propeller-cliffs': { sprites: [mill(969, 351, 156, 'fx-sails-2'), mill(454, 409, 74, 'fx-sails-2'), mill(1411, 474, 58, 'fx-sails-2')], parts: [['pollen', 18, '#ffffff']] },
-    'glacier-looms': { parts: [['snow', 60, '#ffffff']] },
+    'glacier-looms': { mist: [[500, 120, 0.5, 52], [640, 160, 0.4, 74]], parts: [['snow', 60, '#ffffff']] },
     'fountain-gorge': { falls: [[538, 0, 590, 370, 4], [1066, 230, 1130, 600, 6], [215, 420, 370, 860, 8]], parts: [['snow', 34, '#ffffff']] },
     'shifting-peaks': { falls: [[470, 380, 640, 560, 7], [990, 350, 1100, 520, 6]], parts: [['snow', 60, '#ffffff']] },
-    'cyclone-plateau': { parts: [['cyclone', 90, '#f4ecff'], ['snow', 24, '#ffffff']] },
-    'stairs-of-the-sky': { parts: [['motes', 22, '#fff2cf'], ['leaves', 8, '#d9c26a']] },
+    'cyclone-plateau': { mist: [[430, 90, 0.35, 46], [480, 130, 0.3, 64]], parts: [['cyclone', 90, '#f4ecff'], ['snow', 24, '#ffffff']] },
+    'stairs-of-the-sky': { mist: [[560, 180, 0.35, 80]], parts: [['motes', 22, '#fff2cf'], ['leaves', 8, '#d9c26a']] },
     'matrix-gate': { parts: [['snow', 26, '#e8fff6'], ['motes', 26, '#9dffd8']] },
     'aurex-summit': { parts: [['motes', 46, '#e6c8ff'], ['motes', 16, '#ffe08a']] },
     'travel-1-arrive': { parts: [['glint', 24, '#fff2d0', [0, 300, 1600, 380]], ['bubbles', 18, '#d8fbff', [0, 600, 1600, 900]]] },
@@ -31,6 +31,7 @@ window.FX = (() => {
     'wake': { parts: [['rise', 70, '#ffe08a'], ['motes', 40, '#fff2c8']] },
   };
   const lite = () => document.documentElement.classList.contains('lite');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const R = Math.random;
   function spawn(kind, box) {
     const [x0, y0, x1, y1] = box || [0, 0, 1600, 900];
@@ -59,19 +60,20 @@ window.FX = (() => {
     }
   }
   function canvas(host, id, level) {
-    const def = SCENES[id]; if (!def || lite()) return;
+    const def = SCENES[id]; if (!def || calm.matches || window.Living?.tired > 0) return;
+    const few = lite() ? 0.45 : 1, gap = lite() ? 48 : 30;   // TV sticks get fewer particles, drawn less often
     const c = document.createElement('canvas'); c.className = 'fxcanvas'; host.appendChild(c);
     const g = c.getContext('2d'); let W = 0;
     const size = () => { const r = host.getBoundingClientRect(); W = r.width; c.width = Math.max(1, Math.round(r.width)); c.height = Math.max(1, Math.round(r.height)); };
     size();
-    const ps = []; (def.parts || []).forEach(([k, n, col, box]) => { for (let i = 0; i < n; i++) ps.push([spawn(k, box), col]); });
+    const ps = []; (def.parts || []).forEach(([k, n, col, box]) => { for (let i = 0; i < n * few; i++) ps.push([spawn(k, box), col]); });
     const drops = []; (def.falls || []).forEach(f => { for (let i = 0; i < f[4] * 5; i++) drops.push({ f, u: R(), v: R(), s: 0.7 + R() * 0.6 }); });
     let last = 0, clock = R() * 20, shown = level;
     const st = { level };
     const frame = now => {
       if (!c.isConnected) return;
       requestAnimationFrame(frame);
-      if (now - last < 30 || document.hidden || document.documentElement.classList.contains('video-on')) return;
+      if (now - last < gap || document.hidden || document.documentElement.classList.contains('video-on')) return;
       const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
       if (Math.abs(host.clientWidth - W) > 1) size();
       shown += (st.level - shown) * Math.min(1, dt * 1.2);
@@ -106,9 +108,13 @@ window.FX = (() => {
   }
   // Cut-out pieces of the painting (windmill sails, whirlpools). Plain images, so even a TV stick turns them smoothly.
   function sprites(host, id, level, filter, src) {
+    (SCENES[id]?.mist || []).forEach(([y, h, op, secs], i) => {   // low drifting snow-mist
+      const m = document.createElement('div'); m.className = 'mist'; m.style.cssText = `top:${y / 9}%;height:${h / 9}%;opacity:${op};animation-duration:${secs}s;animation-delay:-${i * 23 + 9}s;${level < 0.01 ? 'animation-play-state:paused' : ''}`; host.appendChild(m);
+    });
     (SCENES[id]?.sprites || []).forEach(s => {
       const w = document.createElement('div'), im = document.createElement('img');
       w.className = 'sprite'; w.style.cssText = `left:${(s.x - s.r) / 16}%;top:${(s.y - s.r) / 9}%;width:${s.r / 8}%;height:${s.r / 4.5}%;transform:scaleY(${s.squash || 1});filter:${filter}`;
+      if (s.box) { const [x, y, bw, bh] = s.box; w.style.cssText = `left:${x / 16}%;top:${y / 9}%;width:${bw / 16}%;height:${bh / 9}%;filter:${filter}`; im.alt = ''; im.className = 'still'; im.src = src(s.art); w.appendChild(im); return host.appendChild(w); }
       im.alt = ''; im.src = src(s.art); im.style.animationDuration = `${s.secs / (0.3 + 0.7 * level)}s`; im.style.animationDelay = `-${s.off / 10}s`;
       if (level < 0.01) im.style.animationName = 'none';
       w.appendChild(im); host.appendChild(w);

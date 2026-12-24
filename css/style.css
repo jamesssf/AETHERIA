@@ -275,7 +275,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pfoot .vctl { justify-content: center; }
 .pfoot .rate { flex-wrap: nowrap; }
 @media (max-width: 1000px) {
-  .modal.player .pfoot { grid-template-columns: 1fr 1fr; }
+  .modal.player .pfoot { grid-template-columns: auto 1fr; }
   .pfoot .vctl { grid-column: 1 / -1; grid-row: 2; }
   .pfoot .btn.small, .pfoot .tab { font-size: 13px; padding: 7px 10px; }
 }
@@ -365,3 +365,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .knot-banner { width: max-content; max-width: 94vw; }
 .kb-btns { flex-wrap: nowrap; }
 @media (max-width: 700px) { .knot-banner { flex-wrap: wrap; } }
+
+.living { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .6s; }
+.sprite img.still { animation: none !important; }
+.mist { position: absolute; left: -60%; width: 220%; pointer-events: none; animation: mist 60s linear infinite; background: radial-gradient(ellipse 14% 50% at 12% 50%, #fff, transparent), radial-gradient(ellipse 18% 42% at 33% 56%, #fff, transparent), radial-gradient(ellipse 14% 50% at 62% 50%, #fff, transparent), radial-gradient(ellipse 18% 42% at 83% 56%, #fff, transparent); }
+.lite .mist { animation: mist 60s linear infinite !important; }
+@keyframes mist { from { transform: translateX(-22.7%); } to { transform: translateX(22.7%); } }
+
+/* what the remote has selected: a wide gold ring with a dark edge, readable on any background */
+.sel { display: none; pointer-events: none; }
+.kb g.kbfocus > .sel { display: block; }
+.sel circle { fill: none; }
+.sel-back { stroke: #10131c; stroke-width: 20; }
+.sel-ring { stroke: #ffd257; stroke-width: 11; }
+.kb g.kbfocus > .spot-label { fill: #ffd257; }
+.kb g.kbfocus .ring { transform: scale(1.12); filter: none; }
+
+/* star buttons: room for the highlight, which now stays inside the gap */
+.pfoot .rate { gap: 16px; }
+.pfoot .btn.kbfocus, .pfoot .tab.kbfocus { outline-width: 3px !important; outline-offset: 2px; box-shadow: none !important; }
+.pfoot .vctl { gap: 12px; }
+@media (max-width: 1240px) { .modal.player .pfoot { grid-template-columns: 1fr auto; } .pfoot .vctl { grid-column: 1 / -1; grid-row: 2; } }
+
+.pfoot .btn { white-space: nowrap; }

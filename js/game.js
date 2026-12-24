@@ -7,7 +7,7 @@ const DATA = window.GAME_DATA;
 const SAVE_KEY = 'dragonstaff-stillness-v1';
 const XP_MOVE = 10, XP_PHASE = 25, XP_COMBO = 30;
 const DAY = 86400000, FADE_START = 14, FADE_FULL = 21;
-const STAR_LABELS = ['', 'Can do it', 'Both sides', 'In flow'];
+const STAR_LABELS = ['', 'Can do it', 'Got the hang of it', 'In flow'];
 
 /* ---------------- content ---------------- */
 const CHARACTERS = [
@@ -441,6 +441,7 @@ function spotSVG({ x, y, label, sub, state, color, idx, here }) {
   const fill = locked ? '#3a404d' : done ? color : '#1a2030';
   return `<g class="spot ${here ? 'here ' : ''}${locked ? (S.explore ? 'locked peek' : 'locked') : ''}" data-idx="${idx}" tabindex="0">
     ${state === 'open' ? `<circle class="pulse" cx="${x}" cy="${y}" r="52" fill="none" stroke="${color}" stroke-width="4"/>` : ''}
+<g class="sel"><circle cx="${x}" cy="${y}" r="62" class="sel-back"/><circle cx="${x}" cy="${y}" r="62" class="sel-ring"/></g>
     <g class="ring"><circle cx="${x}" cy="${y}" r="44" fill="${fill}" stroke="${locked ? '#6b7280' : color}" stroke-width="6"/>
     <text x="${x}" y="${y + 10}" text-anchor="middle" font-size="30" fill="${done ? '#14200f' : '#f6f1e7'}" style="font-weight:800">${locked ? '&#128274;' : done ? '&#10003;' : idx + 1}</text></g>
     <text class="spot-label" x="${x}" y="${y + 84}" text-anchor="middle" font-size="30">${esc(label)}</text>
@@ -478,7 +479,7 @@ function renderWorld() {
       ${trailSVG(smoothPath(order))}
       ${spots.map(spotSVG).join('')}${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken();
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); Living.attach($('#mapimg'), 'map-world');
   wireTopbar(app, null);
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -509,7 +510,7 @@ function renderContinent() {
       ${trailSVG(smoothPath(pts), true)}${trailSVG(smoothPath(pts, freedUpTo))}
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken();
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); Living.attach($('#mapimg'), 'map-' + c.id);
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -533,7 +534,7 @@ const TRAILS = {
   'shifting-peaks': [[110, 800], [330, 780], [560, 800], [800, 830], [1060, 800], [1290, 740], [1440, 650], [1330, 560], [1180, 560], [1190, 420], [1290, 300], [1130, 250]],
   'mirror-lake': [[186, 870], [155, 621], [311, 497], [559, 435], [807, 385], [1056, 323], [1149, 236]],
   'weavers-jungle': [[840, 880], [760, 780], [600, 700], [470, 640], [520, 580], [640, 555], [800, 540], [900, 515], [990, 470], [940, 440], [1000, 410]],
-  'pivot-isles': [[360, 625], [520, 590], [700, 550], [840, 508], [800, 472], [900, 458], [1010, 440], [1130, 440], [1240, 455], [1300, 475]],
+  'pivot-isles': [[360, 625], [520, 590], [700, 550], [850, 505], [885, 462], [1010, 440], [1130, 440], [1240, 455], [1300, 475]],
   'corkscrew-caves': [[330, 680], [560, 760], [850, 810], [1100, 780], [1250, 690], [1060, 630], [955, 560], [990, 510], [900, 478], [845, 445], [900, 405]],
   'coral-deep': [[80, 520], [400, 490], [800, 470], [1150, 440], [1380, 400], [1300, 360], [1000, 345], [700, 330], [450, 320], [330, 320]],
   'propeller-cliffs': [[580, 880], [440, 750], [300, 640], [240, 560], [280, 495], [350, 440], [410, 400], [360, 372], [280, 350], [260, 330]],
@@ -585,6 +586,7 @@ function renderBiome() {
     const fill = !done ? '#1a2030' : fade === 2 ? '#7d8796' : fade === 1 ? '#a9b8a0' : c.color;
     return `<g class="node ${fade ? 'faded' : ''} ${i === nextIdx ? 'pulse-target' : ''}" data-i="${i}" tabindex="0" aria-label="${esc(n.t)}">
       ${i === nextIdx ? `<circle class="pulse" cx="${x}" cy="${y}" r="${42 * k}" fill="none" stroke="${c.color}" stroke-width="4"/>` : ''}
+      <g class="sel"><circle cx="${x}" cy="${y}" r="${50 * k}" class="sel-back"/><circle cx="${x}" cy="${y}" r="${50 * k}" class="sel-ring"/></g>
       <g class="ring"><circle cx="${x}" cy="${y}" r="${34 * k}" fill="${fill}" stroke="${done ? '#fff8' : c.color}" stroke-width="5" ${fade ? 'stroke-dasharray="8 5"' : ''}/>
       <text x="${x}" y="${y + 9 * k}" text-anchor="middle" font-size="${26 * k}" fill="${done ? '#14200f' : '#f6f1e7'}">${!done ? i + 1 : fade ? '&#8635;' : '&#10003;'}</text></g>
       ${done ? `<text class="stars" x="${x}" y="${y + 56 * k}" text-anchor="middle" font-size="${20 * k}">${starStr(st)}</text>` : ''}</g>`;
@@ -594,6 +596,7 @@ function renderBiome() {
   const bossLabel = b.boss.kind === 'knot' ? 'STILL KNOT' : b.boss.kind === 'warden' ? 'WARDEN' : 'FINAL';
   const bossSVG = `<g class="node boss ${bossOpen && !freed && nextIdx < 0 ? 'pulse-target' : ''} ${bossOpen ? '' : S.explore ? 'locked peek' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
     ${bossOpen && !freed ? `<circle class="pulse" cx="${bx}" cy="${by}" r="${64 * bk}" fill="none" stroke="${bossCol}" stroke-width="5"/>` : ''}
+    <g class="sel"><circle cx="${bx}" cy="${by}" r="${74 * bk}" class="sel-back"/><circle cx="${bx}" cy="${by}" r="${74 * bk}" class="sel-ring"/></g>
     <g class="ring"><circle cx="${bx}" cy="${by}" r="${54 * bk}" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
     <text x="${bx}" y="${by + 14 * bk}" text-anchor="middle" font-size="${38 * bk}" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
     <text class="spot-sub" x="${bx}" y="${by - 70 * bk}" text-anchor="middle" font-size="${20 * bk}">${bossLabel}${b.boss.phases.length > 1 ? ' · ' + b.boss.phases.length + ' PHASES' : ''}</text></g>`;
@@ -641,16 +644,18 @@ let seen = null;
 function bringToLife(b, now) {
   const frame = app.querySelector('.frame'), art = $('#bioimg');
   FX.sprites(frame, b.id, now.cp, now.filter, code => `assets/${code}.png`);
-  const covered = !!modalRoot.innerHTML, old = seen && seen.id === b.id ? seen : null;
+  const covered = !!modalRoot.innerHTML, id = 'bio-' + b.id + (now.freed && b.boss.kind === 'final' ? '-awake' : ''), old = seen && seen.id === b.id ? seen : null;
   const fx = FX.canvas(frame, b.id, old && !covered ? old.cp : now.cp);
   if (fx) fx.level = now.cp;
+  Living.attach(art, id, { live: now.cp, filter: now.filter, from: old && !covered && !(now.freed && !old.freed) ? { live: old.cp, filter: old.filter } : null });
   if (covered) return;
   const done = b.nodes.map(n => isDone(n.id));
-  if (old && !liteOn()) {
+  if (old && liteOn()) { if (old.at[0] !== now.at[0] || old.at[1] !== now.at[1]) walk(now.trail, old.at, now.at); }
+  else if (old) {
     if (now.freed && !old.freed) {
       // The boss just fell: color sweeps out from where it stood.
       const veil = document.createElement('div'); veil.className = 'artlayer'; veil.style.cssText = `background-image:${art.style.backgroundImage};filter:${old.filter}`;
-      art.after(veil); art.style.filter = now.filter;
+      (art.parentNode.querySelector('.living') || art).after(veil); art.style.filter = now.filter;
       const at = `${now.boss[0] / 16}% ${now.boss[1] / 9}%`, t0 = performance.now();
       const step = t => { const k = Math.min(1, (t - t0) / 2200), r = 130 * k * k * (3 - 2 * k); const m = `radial-gradient(circle at ${at}, transparent ${r - 6}%, #000 ${r}%)`; veil.style.maskImage = m; veil.style.webkitMaskImage = m; if (k < 1 && veil.isConnected) requestAnimationFrame(step); else veil.remove(); };
       requestAnimationFrame(step);
@@ -851,9 +856,9 @@ function openSettings() {
     <div class="settings-body">
       <div class="settings-row"><label for="sname">Name</label><input id="sname" type="text" maxlength="24" value="${esc(S.name)}"></div>
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
-      <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><span class="muted">Calm background music for practice.</span></div>
+      <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><button class="btn small" data-act="nextsong">Next song</button><span class="muted">Now playing: <b id="nowplaying">${Music.title || 'nothing yet'}</b></span></div>
       <div class="settings-row"><label>Remote test</label><span class="muted">Press any button on your remote: <b id="lastkey" style="color:var(--gold)">${Remote.lastKey || 'nothing yet'}</b></span></div>
-      <div class="settings-row"><label for="lite">Lite mode</label><input id="lite" type="checkbox" ${liteOn() ? 'checked' : ''}><span class="muted">For TV sticks and slower devices: no blur or background animation, so videos play smoothly. ${S.lite === null ? '(Set automatically for this device.)' : ''}</span></div>
+      <div class="settings-row"><label for="lite">Lite mode</label><input id="lite" type="checkbox" ${liteOn() ? 'checked' : ''}><span class="muted">For TV sticks and slower devices: lighter effects, so videos play smoothly. ${S.lite === null ? '(Set automatically for this device.)' : ''}</span></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
       <div class="settings-row"><label>Story</label><button class="btn small" data-act="intro">Replay intro</button>${JOURNEYS.map((jr, k) => S.freed[DATA[k].biomes.slice(-1)[0].id] ? `<button class="btn small" data-journey="${k}">${jr.short}</button>` : '').join('')}<button class="btn small" data-act="title">Title screen</button></div>
@@ -864,6 +869,7 @@ function openSettings() {
   r.querySelector('#sname').onchange = e => { S.name = e.target.value.trim(); save(); };
   r.querySelector('#mus').onchange = e => { S.music = e.target.checked; save(); if (S.music) Music.start(); else Music.stop(); };
   r.querySelector('#musvol').oninput = e => { S.musicVol = +e.target.value; save(); Music.setVolume(); };
+  r.querySelector('[data-act=nextsong]').onclick = () => { if (!S.music) { S.music = true; r.querySelector('#mus').checked = true; save(); } if (Music.playing) Music.next(); else Music.start(); };
   r.querySelector('#lite').onchange = e => { S.lite = e.target.checked; save(); applyLite(); };
   r.querySelector('#unlock').onchange = e => { S.explore = e.target.checked; save(); };
   r.querySelector('#unlockall').onchange = e => {
@@ -912,7 +918,7 @@ function openPracticeHub() {
       <div class="train-opts">
         ${inArea ? opt('area', `All of ${esc(inArea.name)}`, areaMoves) + opt('arealearned', `Learned in ${esc(inArea.name)}`, areaLearned) : ''}
         ${opt('learned', 'Everything you know', learned)}
-        ${opt('one', '&#9733; Can do it, not both sides yet', byStar(1))}${opt('two', '&#9733;&#9733; Both sides, not in flow yet', byStar(2))}
+        ${opt('one', '&#9733; Can do it, still learning', byStar(1))}${opt('two', '&#9733;&#9733; Got the hang of it, not in flow yet', byStar(2))}
         ${opt('fading', '&#8635; Fading moves', fading)}
         ${!inArea && !learned.length ? '<span class="muted">Open an area to train its moves, or learn a few moves first.</span>' : ''}
       </div>
@@ -1267,22 +1273,33 @@ function boatSVG() {
 }
 
 applyLite();
-/* ---------------- focus music: a calm, slowly changing ambient piece, generated in the browser ---------------- */
+/* ---------------- focus music: seven calm pieces that take turns (made by tools/render_tracks.py) ---------------- */
 const Music = (() => {
-  // A pre-rendered 3-minute loop: playing a file is far lighter than generating sound live, so it stays smooth on TV sticks.
-  const el = new Audio('audio/focus.mp3');
-  el.loop = true; el.preload = 'auto';
+  // Finished recordings, a few minutes each, shuffled. Playing a file is far lighter than making sound live, so TV sticks stay smooth.
+  const SONGS = { meadow: 'Meadow Waltz', tide: 'Low Tide', snow: 'First Snow', drift: 'Sky Drift', lantern: 'Lantern Beat', ember: 'Ember Walk', stillwater: 'Still Water' };
+  const el = new Audio(); el.preload = 'auto';
+  let queue = [], song = null;
+  function load() {   // go through every song once before any repeats
+    if (!queue.length) { queue = Object.keys(SONGS); for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; } if (queue[0] === song) queue.push(queue.shift()); }
+    song = queue.shift(); el.src = `audio/${song}.mp3`;
+    const n = document.getElementById('nowplaying'); if (n) n.textContent = SONGS[song];
+  }
+  let misses = 0;
+  el.addEventListener('playing', () => { misses = 0; });
+  el.addEventListener('ended', () => { load(); if (playing) el.play().catch(() => {}); });
+  el.addEventListener('error', () => { if (song && ++misses < 7) { load(); if (playing) el.play().catch(() => {}); } });
   let playing = false, fade = null;
   const level = () => Math.min(1, 0.9 * (S.musicVol ?? 0.5));
   function ramp(to, ms, done) {
     clearInterval(fade); const from = el.volume, t0 = performance.now();
     fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); el.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fade); done && done(); } }, 50);
   }
-  function start() { if (playing) return; playing = true; el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
+  function next() { if (!playing) return load(); ramp(0, 500, () => { load(); el.play().then(() => ramp(level(), 800)).catch(() => {}); }); }
+  function start() { if (playing) return; playing = true; if (!song) load(); el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
   function stop() { if (!playing) return; playing = false; ramp(0, 600, () => el.pause()); }
   function setVolume() { if (playing) { clearInterval(fade); el.volume = level(); } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) el.pause(); else if (playing) el.play().catch(() => {}); });
-  return { start, stop, setVolume, get playing() { return playing; } };
+  return { start, stop, setVolume, next, get title() { return SONGS[song] || ''; }, get playing() { return playing; } };
 })();
 // Browsers only allow sound after a click or key press, so start on the first one.
 const kickMusic = () => { if (S.music) Music.start(); document.removeEventListener('pointerdown', kickMusic); document.removeEventListener('keydown', kickMusic); };
@@ -1326,13 +1343,15 @@ const Remote = (() => {
     const all = items(); if (!all.length) return;
     const cur = document.activeElement;
     if (!cur || !all.includes(cur)) return focus(defaultTarget());
-    const [cx, cy] = center(cur); let best = null, bestScore = Infinity;
+    const [cx, cy] = center(cur), cr = cur.getBoundingClientRect(); let best = null, bestScore = Infinity;
     for (const el of all) {
       if (el === cur) continue;
       const [x, y] = center(el), dx = x - cx, dy = y - cy;
       const main = { left: -dx, right: dx, up: -dy, down: dy }[dir], side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
       if (main <= 4) continue;
-      const score = main + side * 2.2;
+      // Left and right stay in the same row of buttons whenever that row has somewhere to go.
+      const er = el.getBoundingClientRect(), offRow = (dir === 'left' || dir === 'right') && !(cur instanceof SVGElement) && (er.top >= cr.bottom - 4 || er.bottom <= cr.top + 4);
+      const score = main + side * 2.2 + (offRow ? 5000 : 0);
       if (score < bestScore) { bestScore = score; best = el; }
     }
     if (best) focus(best);
@@ -1365,6 +1384,7 @@ const Remote = (() => {
       if (!document.activeElement || document.activeElement === document.body || !scope().contains(document.activeElement)) return focus(defaultTarget());
       return move(dir);
     }
+    if (e.key === 'MediaTrackNext' || e.keyCode === 176 || e.keyCode === 87 && e.key !== 'w' && e.key !== 'W') { e.preventDefault(); return Music.next(); }
     if (isBack) { e.preventDefault(); return back(); }
     if ((e.key === 'Enter' || e.key === 'Select' || e.key === 'Accept' || e.keyCode === 13 || e.keyCode === 23 || e.keyCode === 66) && on) {
       const t = document.activeElement;

@@ -46,6 +46,12 @@ python3 tools/build_assets.py
 windmill sails. Untouched originals of the edited paintings are in `art-src/`. To swap in a new painting, save it over the file in
 `assets/`, remove its line from the script, and run `python3 tools/build_assets.py`. When code changes, bump `?v=` in `index.html`.
 
+## Living paintings and music
+
+`js/living.js` moves the water, leaves and clouds inside each painting, guided by the `assets/mo-*.png` motion maps from
+`tools/motion_maps.py`. After changing a painting, run that script and then `tools/build_assets.py`. On devices that can't keep up
+it steps itself down. `tools/render_tracks.py` composes the songs in `audio/`; the list of songs is in the Music part of `js/game.js`.
+
 ## Run locally
 
 ```
