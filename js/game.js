@@ -280,6 +280,7 @@ function render() {
   fn();
   if (key === lastScreen) app.querySelector('.screen')?.classList.add('nofade');
   lastScreen = key;
+  Music.setScene(view.screen === 'title' || ((view.screen === 'character' || view.screen === 'staff') && !S.introSeen) ? 'title' : view.screen === 'intro' ? 'prologue' : null);
 }
 let lastScreen = '';
 // Closing a popup without its close button (a win, a jump elsewhere) must also lift the "video playing" pause,
@@ -1279,31 +1280,39 @@ const Music = (() => {
   const SONGS = { meadow: 'Meadow Waltz', tide: 'Low Tide', snow: 'First Snow', drift: 'Sky Drift', lantern: 'Lantern Beat', ember: 'Ember Walk', stillwater: 'Still Water' };
   const el = new Audio(); el.preload = 'auto';
   let queue = [], song = null;
-  function load() {   // go through every song once before any repeats
+  const SCENES = { title: 'Rotara Turns', prologue: 'The Stillness' };   // the title theme loops; the prologue is scored to the story slides
+  let scene = null;
+  function load() {
+    if (scene) { song = scene; el.src = `audio/${scene}.mp3`; return; }
+    // go through every song once before any repeats
     if (!queue.length) { queue = Object.keys(SONGS); for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; } if (queue[0] === song) queue.push(queue.shift()); }
     song = queue.shift(); el.src = `audio/${song}.mp3`;
     const n = document.getElementById('nowplaying'); if (n) n.textContent = SONGS[song];
   }
   let misses = 0;
   el.addEventListener('playing', () => { misses = 0; });
-  el.addEventListener('ended', () => { load(); if (playing) el.play().catch(() => {}); });
-  el.addEventListener('error', () => { if (song && ++misses < 7) { load(); if (playing) el.play().catch(() => {}); } });
+  el.addEventListener('ended', () => { if (scene === 'prologue') return; load(); if (playing) el.play().catch(() => {}); });
+  el.addEventListener('error', () => { if (song && ++misses < 7) { scene = null; load(); if (playing) el.play().catch(() => {}); } });
   let playing = false, fade = null;
   const level = () => Math.min(1, 0.9 * (S.musicVol ?? 0.5));
   function ramp(to, ms, done) {
     clearInterval(fade); const from = el.volume, t0 = performance.now();
     fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); el.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fade); done && done(); } }, 50);
   }
+  // Swap to the music that belongs to this screen, fading between them.
+  function setScene(s) { if (s === scene) return; scene = s; if (playing) next(); else song = null; }
   function next() { if (!playing) return load(); ramp(0, 500, () => { load(); el.play().then(() => ramp(level(), 800)).catch(() => {}); }); }
   function start() { if (playing) return; playing = true; if (!song) load(); el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
   function stop() { if (!playing) return; playing = false; ramp(0, 600, () => el.pause()); }
   function setVolume() { if (playing) { clearInterval(fade); el.volume = level(); } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) el.pause(); else if (playing) el.play().catch(() => {}); });
-  return { start, stop, setVolume, next, get title() { return SONGS[song] || ''; }, get playing() { return playing; } };
+  return { start, stop, setVolume, next, setScene, get title() { return SONGS[song] || SCENES[song] || ''; }, get playing() { return playing; } };
 })();
 // Browsers only allow sound after a click or key press, so start on the first one.
-const kickMusic = () => { if (S.music) Music.start(); document.removeEventListener('pointerdown', kickMusic); document.removeEventListener('keydown', kickMusic); };
-document.addEventListener('pointerdown', kickMusic); document.addEventListener('keydown', kickMusic);
+// The TV app allows it right away, so also try by itself, and keep listening until it really plays.
+const KICKS = ['pointerdown', 'keydown'];
+const kickMusic = () => { if (Music.playing) return KICKS.forEach(k => document.removeEventListener(k, kickMusic, true)); if (S.music) Music.start(); };
+KICKS.forEach(k => document.addEventListener(k, kickMusic, true));
 function toggleMusic() { S.music = !S.music; save(); if (S.music) Music.start(); else Music.stop(); render(); }
 
 /* ---------------- TV remote / keyboard navigation ----------------
@@ -1415,7 +1424,7 @@ window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { las
   const first = order.filter(([c]) => rank(c) <= 1);
   app.innerHTML = '<div class="screen boot"><div class="boot-msg">Loading&hellip;</div></div>';
   let started = false;
-  const start = () => { if (started) return; started = true; render(); prefetchArt(order); };
+  const start = () => { if (started) return; started = true; render(); if (S.music) Music.start(); prefetchArt(order); };
   Promise.all(first.map(([c, k]) => loadArt(c, k))).then(start);
   setTimeout(start, 6000);
 })();

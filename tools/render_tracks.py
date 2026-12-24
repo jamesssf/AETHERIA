@@ -22,6 +22,10 @@ def voice(kind, m, d):
         t = T(d + .5); vib = .0045 * np.sin(2 * np.pi * 4.8 * t) * np.clip((t - .35) / .6, 0, 1); ph = 2 * np.pi * np.cumsum(hz(m) * (1 + vib)) / SR
         br = lp(np.random.default_rng(m).normal(0, 1, len(t)), 2500) * .05
         return (np.sin(ph) + .16 * np.sin(2 * ph) + .06 * np.sin(3 * ph) + br) * np.minimum(1, t / .12) * np.clip((d + .5 - t) / .5, 0, 1)
+    if kind == 'horn':   # warm brass-and-strings blend that swells into each note
+        t = T(d + .7); vib = .003 * np.sin(2 * np.pi * 5 * t) * np.clip((t - .4) / .6, 0, 1); ph = 2 * np.pi * np.cumsum(hz(m) * (1 + vib)) / SR; sw = np.minimum(1, t / .22)
+        return sum(k ** -1.5 * np.sin(k * ph + k) * sw ** (1 + k * .5) for k in range(1, 9)) * (.75 + .25 * np.sin(np.pi * np.clip(t / d, 0, 1))) * np.clip((d + .7 - t) / .7, 0, 1)
+    if kind == 'boom': t = T(2.4); return np.sin(2 * np.pi * (44 * t + 7 * (1 - np.exp(-t * 18)))) * np.exp(-t * 2.4) + lp(np.random.default_rng(8).normal(0, 1, len(t)), 400) * np.exp(-t * 9) * .5
     if kind == 'bass': t = T(d); return (np.sin(2 * np.pi * hz(m) * t) + .22 * np.sin(4 * np.pi * hz(m) * t)) * np.minimum(1, t / .03) * np.exp(-t * .5) * np.minimum(1, (d - t) / .15)
     if kind == 'drum': t = T(.7); return np.sin(2 * np.pi * (62 * t + 9 * (1 - np.exp(-t * 26)))) * np.exp(-t * 7.5)
     if kind == 'tap': t = T(.16); return hp(lp(np.random.default_rng(5).normal(0, 1, len(t)), 3200), 500) * np.exp(-t * 48)
@@ -43,11 +47,11 @@ class Piece:
     def pads(s, ch, at, d, vol, bright=0):
         for m in ch:
             for c in (0, 1): i = int(at * SR); x = pad(m, round(d, 3), c, bright); n = min(len(x), s.N - i); s.d[c, i:i + n] += x[:n] * vol; s.w[c, i:i + n] += x[:n] * vol * .5
-    def done(s, name, top=5200, room=2.8):
+    def done(s, name, top=5200, room=2.8, fin=3):
         t = T(room); g = np.random.default_rng(9); o = []
         for c in (0, 1): ir = lp(g.normal(0, 1, len(t)), 3600) * np.exp(-t * 6.9 / room) * np.minimum(1, t / .015); ir /= np.sqrt((ir ** 2).sum()); o.append(s.d[c] + fftconvolve(s.w[c], ir)[:s.N] * .95)
         x = hp(lp(np.array(o), top), 35); x *= 10 ** (-20.5 / 20) / np.sqrt((x ** 2).mean()); x = np.tanh(x * 1.1) / 1.1
-        t = np.arange(s.N) / SR; x *= np.clip(t / 3, 0, 1) * np.clip((s.secs + 6.5 - t) / 6, 0, 1); x *= min(1, .85 / np.abs(x).max())
+        t = np.arange(s.N) / SR; x *= np.clip(t / fin, 0, 1) * np.clip((s.secs + 6.5 - t) / 6, 0, 1); x *= min(1, .85 / np.abs(x).max())
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', f'{OUT}/{name}.mp3'], input=(x.T * 32767).astype('<i2').tobytes(), check=True)
         print(name, round(s.N / SR), 's peak', round(np.abs(x).max(), 2))
 def theme(r, scale, rhythm, start):   # a short singable line: small steps, a leap now and then, home at the end
@@ -127,5 +131,37 @@ def ember():       # Ember Walk: plucked pattern in seven over a drone, D dorian
         if b % 2 == 0 and b >= 8 and b % 16 < 13:
             for q, d, m in (A if (b // 2) % 3 else B): p.note('flute' if (b // 16) % 2 == 0 else 'bell', m, t + q * e, d * e * .95, .055, .15, .6)
     p.done('ember', 5600, 2.6)
-for f in (meadow, tide, snow, drift, lantern, ember):
+# Aurex's theme: the melody shared by the title screen and the story.
+TH1 = [(0, 2, 74), (2, 1, 76), (3, 2, 78), (5, 1, 81), (6, 1, 79), (7, 1, 78), (8, 1, 76), (9, 3, 69)]
+TH2 = [(0, 2, 71), (2, 1, 74), (3, 2, 76), (5, 1, 78), (6, 2, 76), (8, 1, 73), (9, 3, 74)]
+CH = {'D': [38, 50, 57, 62, 66], 'Bm': [35, 47, 54, 59, 62], 'G': [31, 43, 55, 59, 62], 'A': [33, 45, 57, 61, 64], 'Em': [40, 52, 55, 59, 64], 'F#': [30, 42, 54, 58, 61], 'Bb': [34, 46, 53, 58, 62], 'Gm': [31, 43, 55, 58, 62], 'Dm': [38, 50, 57, 62, 65]}
+PR = ['D', 'Bm', 'G', 'A', 'G', 'D', 'A', 'D']
+def rolls(p, c, t, bt, vol, up=12):
+    for k, i in enumerate([1, 2, 3, 4, 3, 2]): p.note('harp', CH[c][i] + up, t + k * bt / 2, vol=vol * (1.4 if k == 0 else 1), pan=-.4 + k * .14, wet=.5)
+def title():       # opens softly, then the whole band takes up the theme
+    bt = 60 / 74; bar = 3 * bt; p = Piece(28 * bar, 101)
+    for b in range(28):
+        c = PR[b % 8] if b < 24 else ['G', 'A', 'D', 'D'][b - 24]; t = b * bar; big = 12 <= b < 24
+        p.pads(CH[c][1:], t, bar, .016 if big else .010, .2 if big else 0); rolls(p, c, t, bt, .085, 12 if b < 12 or b > 23 else 0)
+        p.note('bass', CH[c][0] + (12 if CH[c][0] < 36 else 0), t, bar, .15 if big else .08, 0, .1)
+        if big: p.note('boom', 0, t, vol=.16 if b % 4 == 0 else .07, wet=.4); [p.note('drum', 0, t + q * bt, vol=.07, wet=.3) for q in (1, 2)]
+    for at, th, v, k, up in [(4, TH1, .07, 'flute', 0), (8, TH2, .07, 'flute', 0), (12, TH1, .075, 'horn', -12), (16, TH2, .075, 'horn', -12), (20, TH1, .075, 'horn', -12), (12, TH1, .04, 'flute', 12), (20, TH1, .045, 'flute', 0), (24, TH2, .06, 'flute', 0)]:
+        for q, d, m in th: p.note(k, m + up, (at * 3 + q) * bt, d * bt * .97, v, .15 if k == 'flute' else -.15, .55)
+    p.done('title', 6500, 3.4, .4)
+def prologue():    # scored to the six story pictures, nine seconds each
+    bt = .75; bar = 2.25; p = Piece(56, 103); say = lambda k, th, at, v, up=0, s=1: [p.note(k, m + up, at + q * bt * s, d * bt * s * .97, v, .1, .6) for q, d, m in th]
+    def bed(cs, at, v, br=.1): [p.pads(CH[c][1:], at + i * bar, bar, v, br) or p.note('bass', CH[c][0] + (12 if CH[c][0] < 36 else 0), at + i * bar, bar, v * 9, 0, .1) for i, c in enumerate(cs)]
+    bed(PR[:4], 0, .014, .2); [rolls(p, c, i * bar, bt, .09) for i, c in enumerate(PR[:4])]; say('horn', TH1, 0, .07, -12); say('flute', TH1, 0, .045)                       # the dance
+    bed(PR[4:], 9, .015, .2); [rolls(p, c, 9 + i * bar, bt, .1, 0) for i, c in enumerate(PR[4:])]; say('horn', TH2, 9, .075, -12); say('flute', TH2, 9, .04, 12)             # the Flowkeepers
+    for i in range(12): p.note('drum', 0, 9 + i * bt, vol=.16 if i % 3 == 0 else .07, wet=.25); p.note('shaker', 0, 9 + i * bt + bt / 2, vol=.02, pan=.4)
+    bed(['G', 'Gm', 'Bm', 'F#'], 18, .010, 0); say('felt', [(0, 2, 78), (2, 1, 76), (3, 2, 74), (5, 1, 73), (6, 2, 71), (8, 1, 69), (9, 3, 66)], 18, .17)                    # Aurex sleeps
+    for d, m in [(0, 86), (1.6, 85), (3.6, 81), (6.2, 78)]: p.note('bell', m, 27.2 + d, vol=.055, pan=.3, wet=.9)                                                          # the Stillness: motion thins out and stops
+    for c, at in ((46, 27), (53, 27), (57, 29), (64, 31)): p.pads([c], at, 36 - at, .014)
+    for i, m in enumerate((38, 37, 34)): at = 36.4 + i * 2.6; p.note('boom', 0, at, vol=.34, wet=.5); p.pads([m, m + 12, m + 19], at, 2.4, .014, .15); p.note('bell', m + 48, at + .05, vol=.06, pan=(-.5, 0, .5)[i], wet=.9); p.note('bell', m + 49, at + .3, vol=.025, pan=(.4, .2, -.4)[i], wet=.9)   # three Wardens, one by one
+    say('flute', TH1[:5], 45.3, .075); bed(['D'], 45.2, .006, 0); bed(['G', 'A'], 47.5, .011, .1)                                                                          # the shrine: the theme returns, alone
+    [rolls(p, c, at, bt, v) for c, at, v in (('G', 47.5, .06), ('A', 49.75, .09), ('D', 52, .11), ('D', 54.25, .07))]
+    p.pads(CH['D'][1:] + [69, 74], 52, 4.5, .015, .25); p.note('boom', 0, 52, vol=.3, wet=.5); p.note('bass', 38, 52, 4, .16)
+    say('horn', [(0, 1, 69), (1, 5, 74)], 51.25, .085, -12); say('flute', [(0, 1, 76), (1, 4.6, 78)], 51.25, .055); p.note('bell', 86, 52, vol=.05, wet=.9)
+    p.done('prologue', 6500, 3.6, .3)
+for f in (meadow, tide, snow, drift, lantern, ember, title, prologue):
     if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f(); voice.cache_clear(); pad.cache_clear()
