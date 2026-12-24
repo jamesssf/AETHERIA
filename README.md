@@ -43,7 +43,10 @@ python3 tools/build_assets.py
 `js/fx.js` holds the moving scenery (windmills, whirlpool, falls, snow, lighthouse beam). It freezes and speeds up with progress.
 
 `tools/compose_art.py` builds some art from the paintings: Shifting Peaks, the arrival scenes, the relit bay areas and the
-windmill sails. Untouched originals of the edited paintings are in `art-src/`. To swap in a new painting, save it over the file in
+windmill sails. Untouched originals of the edited paintings are in `art-src/`. `tools/moving_pieces.py` then cuts clouds, waves, spray and swings out of Tidepools, Lighthouse Point and Pivot Isles (run it once, straight
+after `compose_art.py`, because it also paints over where they were).
+
+To swap in a new painting, save it over the file in
 `assets/`, remove its line from the script, and run `python3 tools/build_assets.py`. When code changes, bump `?v=` in `index.html`.
 
 ## Music

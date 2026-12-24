@@ -218,12 +218,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .journey-go { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 3; animation: fadein 1s ease 1.5s both; }
 .journey .caption { bottom: 13vh; }
 .windcol { animation: pulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.knot-banner { position: fixed; z-index: 30; left: 50%; top: 84px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; background: var(--panel-solid); border: 1px solid rgba(242,196,107,.5); border-radius: 18px; padding: 14px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.55); animation: drop .5s ease; transition: opacity .4s, transform .4s; }
-.knot-banner.out { opacity: 0; transform: translate(-50%, -20px); }
-.knot-banner h3 { margin: 2px 0; font-family: var(--display); font-size: 22px; }
-.knot-banner .kicker { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
-.kb-burst { font-size: 34px; color: var(--gold); }
-@keyframes drop { from { opacity: 0; transform: translate(-50%, -24px); } }
 @media (max-width: 700px) {
   .journey .speaker { height: 46vh; left: 0; }
   .journey .speech { left: 4vw; right: 4vw; width: auto; bottom: 4vh; }
@@ -350,12 +344,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .btn.todo { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.4); }
 .cleared { color: #9be07a; font-weight: 800; padding: 8px 6px; }
-.kb-btns { display: flex; gap: 10px; flex-wrap: wrap; }
-.knot-banner .btn { white-space: nowrap; }
 .nextarea { position: absolute; right: 20px; bottom: 20px; z-index: 5; }
-.knot-banner { width: max-content; max-width: 94vw; }
-.kb-btns { flex-wrap: nowrap; }
-@media (max-width: 700px) { .knot-banner { flex-wrap: wrap; } }
 
 .sprite img.still { animation: none !important; }
 .mist { position: absolute; left: -60%; width: 220%; pointer-events: none; animation: mist 60s linear infinite; background: radial-gradient(ellipse 14% 50% at 12% 50%, #fff, transparent), radial-gradient(ellipse 18% 42% at 33% 56%, #fff, transparent), radial-gradient(ellipse 14% 50% at 62% 50%, #fff, transparent), radial-gradient(ellipse 18% 42% at 83% 56%, #fff, transparent); }
@@ -364,8 +353,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* what the remote has selected: a soft glow with a thin dark ring */
 .sel { display: none; pointer-events: none; }
 .kb g.kbfocus > .sel { display: block; }
-.sel-glow { fill: url(#selglow); transform-box: fill-box; transform-origin: center; animation: selbreathe 2.6s ease-in-out infinite; }
-@keyframes selbreathe { 50% { opacity: .72; transform: scale(1.06); } }
+.sel-glow { fill: url(#selglow); }
 .kb g.kbfocus .ring { transform: scale(1.12); filter: none; }
 
 /* star buttons: room for the highlight, which now stays inside the gap */
@@ -399,7 +387,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .shopnote { font-size: 12px; }
 @media (max-width: 760px) { .shopstage { width: 100%; bottom: 58%; } .shopstage .wagon { left: -22%; width: 96%; bottom: 8%; } .shoppanel { left: 2vw; right: 2vw; width: auto; top: 42%; } .wares { grid-template-columns: repeat(3, 1fr); } .shophead p { min-height: 0; } }
 
-.sel-glow.dim { animation: none; opacity: .45; }
+.sel-glow.dim { display: none; }
 
 /* name entry sits up in the corner, out of the path from the cards to the button */
 .charpick #pname { position: absolute; z-index: 2; right: 22px; top: 18px; width: 210px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; }
@@ -412,12 +400,34 @@ html:not(.kb) g.pulse-target > .sel, html:not(.kb) .spot.here > .sel, html:not(.
 html:not(.kb) svg:has(.node:hover, .spot:hover, .caravan:hover) g:not(:hover) > .sel { display: none; }
 /* the current goal keeps its breathing green circle, inside the dragon's coil */
 
-/* the dragon circles the spot it guards; the goal's green circle breathes just outside the coil */
+/* the dragon circles the spot it guards, on top of it */
 .sel-art { transform-box: fill-box; transform-origin: center; animation: spin 9s linear infinite; }
 html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: scale(1.12); }
-.pulse-target > .pulse, .spot.here > .pulse { animation-name: breathe; animation-duration: 2.4s; }
-@keyframes breathe { 0%, 100% { opacity: .95; transform: scale(1.5); } 50% { opacity: .15; transform: scale(1.95); } }
 .video-on .sel-art { animation-play-state: paused; }
 /* on a 16:9 screen the painting covers everything, so skip drawing the blurred copy behind it */
 @media (min-aspect-ratio: 176/100) and (max-aspect-ratio: 179/100) { .bg.backdrop { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* clouds, waves, spray and swings cut from the paintings */
+.drift { position: absolute; pointer-events: none; will-change: transform, opacity; animation: drift 60s linear infinite; }
+@keyframes drift { 0% { opacity: 0; transform: none; } 14%, 86% { opacity: var(--op); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.drift.wave { animation-name: roll; animation-timing-function: ease-in-out; }
+@keyframes roll { 0% { opacity: 0; transform: scale(.82, .7); } 35% { opacity: var(--op); } 65% { opacity: var(--op); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.12, 1); } }
+.drift.spray { transform-origin: 50% 100%; animation-name: spray; animation-timing-function: ease-out; }
+@keyframes spray { 0% { opacity: 0; transform: scale(.75, .3); } 9% { opacity: 1; } 24% { opacity: .95; transform: scale(1.1, 1.22); } 52%, 100% { opacity: 0; transform: translateY(6%) scale(1.28, 1); } }
+.drift.swing { transform-origin: 50% 0; animation-name: swing; animation-timing-function: ease-in-out; animation-direction: alternate; }
+@keyframes swing { from { transform: perspective(170px) rotateX(27deg); } to { transform: perspective(170px) rotateX(-27deg); } }
+.video-on .drift { animation-play-state: paused !important; }
+
+/* the ending shows the whole painting at any window shape, with a soft copy filling any space around it */
+.wake .wakeback { filter: blur(24px) brightness(.55); transform: scale(1.1); }
+.wake .wakecard { bottom: 2.4vh; width: min(700px, 92vw); padding: clamp(10px, 1.8vh, 18px) 22px; background: rgba(18,22,32,.78); }
+.wake .wakecard h2 { font-size: clamp(22px, 5vh, 38px); } .wake .wakecard p { font-size: clamp(13px, 2.5vh, 16px); margin: 2px 0 8px; } .wake .tally { margin-bottom: 10px; font-size: 14px; }
+
+/* parrots, fish and kites */
+.drift.parrot { animation-name: parrot; animation-timing-function: ease-in-out; }
+@keyframes parrot { 0%, 34%, 60%, 74%, 100% { transform: none; } 38% { transform: scale(1.05, .9); } 41% { transform: translateY(-5%) scale(.97, 1.07); } 45% { transform: scale(1.05, .9); } 48% { transform: translateY(-5%) scale(.97, 1.07); } 52% { transform: scale(1.04, .93); } 80% { transform: rotate(-8deg); } 86% { transform: rotate(6deg); } 92% { transform: rotate(-5deg); } }
+.drift.fish { animation-name: fish; animation-timing-function: ease-in-out; }
+@keyframes fish { 0% { transform: none; } 12% { transform: translate(calc(var(--dx) * .25), calc(var(--dy) * .5)) rotate(-3deg); } 30% { transform: translate(calc(var(--dx) * .68), calc(var(--dy) * -.2)) rotate(3deg); } 46% { transform: translate(var(--dx), var(--dy)); } 50% { transform: translate(var(--dx), var(--dy)) scaleX(-1); } 66% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * .1)) scaleX(-1) rotate(3deg); } 84% { transform: translate(calc(var(--dx) * .2), calc(var(--dy) * .8)) scaleX(-1) rotate(-3deg); } 96% { transform: scaleX(-1); } 100% { transform: none; } }
+.drift.kite { animation-name: kite; animation-timing-function: ease-in-out; animation-direction: alternate; }
+@keyframes kite { from { transform: translate(calc(var(--dx) * -1), var(--dy)) rotate(-5deg); } 55% { transform: translate(0, calc(var(--dy) * -.6)) rotate(1deg) scaleX(1.02); } to { transform: translate(var(--dx), calc(var(--dy) * -1)) rotate(5.5deg); } }
