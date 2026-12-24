@@ -32,6 +32,7 @@ const ASSET_FILES = {
 "char-monk": "png",
 "char-ranger": "png",
 "char-tinker": "png",
+"cursor-dragon": "png",
 "dye-monk": "png",
 "dye-ranger": "png",
 "dye-tinker": "png",

@@ -39,7 +39,7 @@ const PALETTES = {
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
 const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
-const CARAVAN_SPOTS = { greenreach: [185, 752], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [860, 330] };
+const CARAVAN_SPOTS = { greenreach: [148, 758], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [860, 330] };
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 700], [1250, 290]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
@@ -508,8 +508,8 @@ function smoothPath(pts, upto = pts.length) {   // upto: draw only the first str
 }
 // What the remote has selected: a soft glow and a thin dark ring. If assets/cursor-dragon exists, the dragon coils around the spot instead.
 function selSVG(x, y, r) {
-  const art = typeof ASSET_FILES !== 'undefined' && ASSET_FILES['cursor-dragon'], k = r * 1.55;
-  return `<g class="sel"><circle cx="${x}" cy="${y}" r="${r * 1.75}" class="sel-glow"/>${art ? `<image class="sel-art" href="assets/cursor-dragon.${art}" x="${x - k}" y="${y - k}" width="${k * 2}" height="${k * 2}"/>` : `<circle cx="${x}" cy="${y}" r="${r * 0.92}" class="sel-line"/>`}</g>`;
+  const art = typeof ASSET_FILES !== 'undefined' && ASSET_FILES['cursor-dragon'], k = r * 1.72;   // the ring in the art opens to about 65% of its width
+  return `<g class="sel"><circle cx="${x}" cy="${y}" r="${r * 1.75}" class="sel-glow ${art ? 'dim' : ''}"/><circle cx="${x}" cy="${y}" r="${r * 0.92}" class="sel-line"/>${art ? `<image class="sel-art" href="assets/cursor-dragon.${art}" x="${x - k}" y="${y - k}" width="${k * 2}" height="${k * 2}"/>` : ''}</g>`;
 }
 function trailSVG(d, dim) {
   return `<path class="trail-under ${dim ? 'dim' : ''}" d="${d}"/><path class="trail ${dim ? 'dim' : ''}" d="${d}"/>`;
@@ -558,9 +558,9 @@ function renderWorld() {
       ${trailSVG(smoothPath(order))}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
-        ${selSVG(vx, vy, 88)}
-        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.png" x="${vx - 80}" y="${vy - 78}" width="160" height="135"/></g>
-        <text class="spot-label" x="${vx}" y="${vy + 84}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 108}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
+        ${selSVG(vx, vy, 77)}
+        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.png" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>
+        <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken();
   wireTopbar(app, null);
