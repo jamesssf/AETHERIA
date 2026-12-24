@@ -47,9 +47,9 @@ const BIOME_SPOTS = {
 };
 // Where each character's hand is in its art (fraction of width, fraction of height) and the art's width/height ratio.
 const CHAR_HAND = { tinker: [0.88, 0.544, 0.358], monk: [0.905, 0.535, 0.378], ranger: [0.93, 0.523, 0.486] };
-function tokenSVG([nx, ny], k = 1) {
+function tokenSVG([nx, ny], k = 1, gap = 96) {
   const id = S.char || 'ranger', [fx, fy, ar] = CHAR_HAND[id] || CHAR_HAND.ranger;
-  const h = 130 * k, w = h * ar, x = nx - 66 * k - w, y = ny - h + 20 * k;
+  const h = 130 * k, w = h * ar, x = nx - gap * k - w < 8 ? nx + 44 * k : nx - gap * k - w, y = ny - h + 20 * k;
   const hx = x + fx * w, hy = y + fy * h, sl = h * 0.95;
   const ch = CHARACTERS.find(c => c.id === id) || CHARACTERS[0], st = STAFFS.find(z => z.id === S.staff) || STAFFS[0];
   return `<g class="token"><g class="bob">
@@ -272,7 +272,7 @@ const fadingMoves = () => MOVES.filter(x => !x.boss && fadeLevel(x.key) > 0);
 const combosUnlocked = () => S.unlockAll || !!S.freed.bridgewood;
 
 /* ---------------- navigation ---------------- */
-function go(screen, extra = {}) { stopTraining(); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
+function go(screen, extra = {}) { stopTraining(); document.querySelectorAll('.knot-banner').forEach(x => x.remove()); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
 function render() {
   const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, journey: renderJourney, wake: renderWake }[view.screen];
   const key = [view.screen, view.ci, view.bi, view.i, view.j, view.stage].join('/');
@@ -301,7 +301,7 @@ function topbar({ back, title, sub, extra = '' }) {
     <div><div class="title">${esc(title)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
     ${extra}<div class="spacer"></div>
     <span class="chip who"><span class="avatar" data-avatar></span>${esc(S.name || ch.name)} · ${rank()} · ${xp()} XP</span>
-    <span class="chip streak" title="Practice days in a row (one rest day is fine)">&#128293; ${streak()}</span>
+    <button class="chip streak" data-act="streak" title="Practice days in a row (one rest day is fine)">&#128293; ${streak()} day${streak() === 1 ? '' : 's'}</button>
     <button class="chip explore ${S.explore ? 'on' : ''}" data-act="explore" title="Look inside locked areas without unlocking them">&#128065; Explore ${S.explore ? 'on' : 'off'}</button>
     <button class="btn small primary" data-act="practice">Practice${fadingMoves().length ? ` · ${fadingMoves().length} fading` : ''}</button>
     <button class="iconbtn ${S.music ? '' : 'off'}" data-act="music" aria-label="Music" title="Focus music ${S.music ? 'on' : 'off'}">${S.music ? '&#9835;' : '&#9834;'}</button>
@@ -311,6 +311,7 @@ function topbar({ back, title, sub, extra = '' }) {
 function wireTopbar(root, backFn) {
   const b = root.querySelector('[data-act=back]'); if (b) b.onclick = backFn;
   root.querySelector('[data-act=settings]').onclick = openSettings;
+  root.querySelector('[data-act=streak]').onclick = () => toast(`Practice streak: ${streak()} day${streak() === 1 ? '' : 's'} in a row. One rest day won't break it.`);
   const mu = root.querySelector('[data-act=music]'); if (mu) mu.onclick = toggleMusic;
   const pr = root.querySelector('[data-act=practice]'); if (pr) pr.onclick = openPracticeHub;
   const ex = root.querySelector('[data-act=explore]');
@@ -421,10 +422,10 @@ function renderIntro() {
 }
 
 /* ---------------- map building blocks ---------------- */
-function smoothPath(pts) {
-  if (pts.length < 2) return '';
+function smoothPath(pts, upto = pts.length) {   // upto: draw only the first stretch of the very same curve
+  if (pts.length < 2 || upto < 2) return '';
   let d = `M ${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i++) {
+  for (let i = 0; i < upto - 1; i++) {
     const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
     const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
     const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
@@ -435,10 +436,10 @@ function smoothPath(pts) {
 function trailSVG(d, dim) {
   return `<path class="trail-under ${dim ? 'dim' : ''}" d="${d}"/><path class="trail ${dim ? 'dim' : ''}" d="${d}"/>`;
 }
-function spotSVG({ x, y, label, sub, state, color, idx }) {
+function spotSVG({ x, y, label, sub, state, color, idx, here }) {
   const locked = state === 'locked', done = state === 'done';
   const fill = locked ? '#3a404d' : done ? color : '#1a2030';
-  return `<g class="spot ${locked ? (S.explore ? 'locked peek' : 'locked') : ''}" data-idx="${idx}" tabindex="0">
+  return `<g class="spot ${here ? 'here ' : ''}${locked ? (S.explore ? 'locked peek' : 'locked') : ''}" data-idx="${idx}" tabindex="0">
     ${state === 'open' ? `<circle class="pulse" cx="${x}" cy="${y}" r="52" fill="none" stroke="${color}" stroke-width="4"/>` : ''}
     <g class="ring"><circle cx="${x}" cy="${y}" r="44" fill="${fill}" stroke="${locked ? '#6b7280' : color}" stroke-width="6"/>
     <text x="${x}" y="${y + 10}" text-anchor="middle" font-size="30" fill="${done ? '#14200f' : '#f6f1e7'}" style="font-weight:800">${locked ? '&#128274;' : done ? '&#10003;' : idx + 1}</text></g>
@@ -452,7 +453,7 @@ function spotSVG({ x, y, label, sub, state, color, idx }) {
 function frameHTML(imgId, fallback, filter = '') {
   return `<div class="frame"><div class="artlayer" id="${imgId}" style="background-image:url('${fallback}')${filter ? `;filter:${filter}` : ''}"></div></div>`;
 }
-function hereToken(pos) { return pos ? tokenSVG([pos[0], pos[1] + 14], 0.92) : ''; }
+function hereToken(pos) { return pos ? tokenSVG([pos[0], pos[1] + 14], 0.92, 112) : ''; }
 function dressToken() {
   if (!$('#token')) return;
   applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
@@ -466,7 +467,7 @@ function renderWorld() {
     const [x, y] = WORLD_SPOTS[c.id], st = continentStats(c);
     const unlocked = continentUnlocked(ci), last = c.biomes[c.biomes.length - 1];
     const state = !unlocked ? 'locked' : S.freed[last.id] ? 'done' : 'open';
-    return { x, y, label: c.name, sub: `${c.level} · ${st.done}/${st.total}`, state, color: c.color, idx: ci };
+    return { x, y, label: c.name, sub: `${c.level} · ${st.done}/${st.total}`, state, color: c.color, idx: ci, here: !!here && here.ci === ci };
   });
   const pts = spots.map(s => [s.x, s.y]);
   const order = [0, 1, 2, 3].map(i => pts[i]);
@@ -496,7 +497,7 @@ function renderContinent() {
     const unlocked = biomeUnlocked(ci, bi);
     const state = !unlocked ? 'locked' : S.freed[b.id] ? 'done' : 'open';
     const total = b.nodes.length + b.boss.phases.length;
-    return { x: pos[bi][0], y: pos[bi][1], label: b.name, sub: `${doneCount(b) + phasesDone(b)}/${total}`, state, color: c.color, idx: bi };
+    return { x: pos[bi][0], y: pos[bi][1], label: b.name, sub: `${doneCount(b) + phasesDone(b)}/${total}`, state, color: c.color, idx: bi, here: !!here && here.ci === ci && here.bi === bi };
   });
   const freedUpTo = spots.filter(s => s.state !== 'locked').length;
   const pts = spots.map(s => [s.x, s.y]);
@@ -505,7 +506,7 @@ function renderContinent() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(c.id, PALETTES[c.id])}')"></div>
     ${topbar({ back: true, title: c.name, sub: `${c.level} · ${st.done} of ${st.total} cleared` })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(smoothPath(pts), true)}${trailSVG(smoothPath(pts.slice(0, Math.max(1, freedUpTo))))}
+      ${trailSVG(smoothPath(pts), true)}${trailSVG(smoothPath(pts, freedUpTo))}
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken();
@@ -591,7 +592,7 @@ function renderBiome() {
   const [bx, by] = pts[pts.length - 1], bk = depth(by, tall);
   const bossCol = b.boss.kind === 'knot' ? '#9fb3d1' : b.boss.kind === 'warden' ? '#f2c46b' : '#c58af0';
   const bossLabel = b.boss.kind === 'knot' ? 'STILL KNOT' : b.boss.kind === 'warden' ? 'WARDEN' : 'FINAL';
-  const bossSVG = `<g class="node boss ${bossOpen ? '' : S.explore ? 'locked peek' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
+  const bossSVG = `<g class="node boss ${bossOpen && !freed && nextIdx < 0 ? 'pulse-target' : ''} ${bossOpen ? '' : S.explore ? 'locked peek' : 'locked'}" data-boss="1" tabindex="0" aria-label="${esc(b.boss.name)}">
     ${bossOpen && !freed ? `<circle class="pulse" cx="${bx}" cy="${by}" r="${64 * bk}" fill="none" stroke="${bossCol}" stroke-width="5"/>` : ''}
     <g class="ring"><circle cx="${bx}" cy="${by}" r="${54 * bk}" fill="${freed ? bossCol : bossOpen ? '#20283a' : '#3a404d'}" stroke="${bossOpen ? bossCol : '#6b7280'}" stroke-width="7" stroke-dasharray="${freed ? '' : '10 6'}"/>
     <text x="${bx}" y="${by + 14 * bk}" text-anchor="middle" font-size="${38 * bk}" fill="${freed ? '#1a1206' : '#f6f1e7'}">${freed ? '&#10003;' : bossOpen ? '&#10022;' : '&#128274;'}</text></g>
@@ -609,7 +610,8 @@ function renderBiome() {
       ${trailSVG(smoothPath(trailLine))}
       ${nodesSVG}${bossSVG}
       ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall)); })()}
-    </svg></div></div>`;
+    </svg></div>${freed && c.biomes[bi + 1] ? `<button class="btn primary nextarea" data-act="nextarea">On to ${esc(c.biomes[bi + 1].name)} &#8594;</button>` : ''}</div>`;
+  const na = app.querySelector('[data-act=nextarea]'); if (na) na.onclick = () => go('biome', { ci, bi: bi + 1 });
   applyArt($('#bg'), 'bio-' + b.id);
   if (!tall) applyArt($('#bioimg'), 'bio-' + b.id);
   // After Aurex wakes, show the awake summit if that art exists.
@@ -697,6 +699,7 @@ function videoHTML(id, title, cls = '') {
 }
 function vctlHTML(id) {
   return `<div class="vctl">
+      ${id ? `<button class="tab" data-v="pause" title="Pause or play (P)">&#10074;&#10074; Pause</button>` : ''}
       <button class="tab ${S.mirror ? 'on' : ''}" data-v="mirror" title="Flip left and right (M)">&#8644; Mirror</button>
       ${RATES.map(r => `<button class="tab ${S.rate === r ? 'on' : ''}" data-rate="${r}" title="Playback speed (S)">${r === 1 ? '1&times;' : r === 0.5 ? '&#189;&times;' : '&#188;&times;'}</button>`).join('')}
       ${id ? `<a class="ytlink" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener" title="Open on YouTube">YouTube &#8599;</a>` : ''}
@@ -713,10 +716,23 @@ function wireVideo(root) {
   clearInterval(rateTimer);
   // The loop restarts the player, which resets its speed, so keep re-applying it.
   rateTimer = setInterval(() => { if (!root.isConnected) return clearInterval(rateTimer); if (S.rate !== 1) apply(); }, 1500);
+  vidPaused = false;
+  const pb = root.querySelector('[data-v=pause]'); if (pb) pb.onclick = () => togglePause(root);
   const mb = root.querySelector('[data-v=mirror]');
   if (mb) mb.onclick = () => toggleMirror(root);
   root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRate(root, +b.dataset.rate));
 }
+let vidPaused = false;
+function showPaused(p) {
+  vidPaused = p; const b = document.querySelector('[data-v=pause]');
+  if (b) { b.innerHTML = p ? '&#9654; Play' : '&#10074;&#10074; Pause'; b.classList.toggle('on', p); }
+}
+function togglePause(root) { ytCmd(root, vidPaused ? 'playVideo' : 'pauseVideo'); showPaused(!vidPaused); }
+// Keep the button right when the video is paused by clicking on it directly.
+addEventListener('message', e => {
+  if (!/youtube(-nocookie)?\.com$/.test(e.origin)) return;
+  try { const st = JSON.parse(e.data).info?.playerState; if (st === 1) showPaused(false); else if (st === 2) showPaused(true); } catch (x) { /* not a player message */ }
+});
 function toggleMirror(root) {
   S.mirror = !S.mirror; save();
   root.querySelectorAll('.video-box').forEach(v => v.classList.toggle('mirror', S.mirror));
@@ -737,7 +753,7 @@ function modal(html, { onClose, cls = '' } = {}) {
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape') close();
     const r = modalRoot.querySelector('.modal');
-    if (r && r.querySelector('iframe.yt')) { if (e.key === 'm') toggleMirror(r); if (e.key === 's') setRate(r, nextRate()); }
+    if (r && r.querySelector('iframe.yt')) { if (e.key === 'p' || e.key === 'P' || e.key === 'MediaPlayPause' || e.keyCode === 179 || e.keyCode === 85 && e.key !== 'u') { e.preventDefault(); togglePause(r); } if (e.key === 'm') toggleMirror(r); if (e.key === 's') setRate(r, nextRate()); }
   };
   activeKey = onKey;
   document.addEventListener('keydown', onKey);
@@ -792,7 +808,7 @@ function openBoss(ci, bi, ph) {
     <div class="modal-foot pfoot">
       <div class="fl"></div>
       ${vctlHTML(p.v)}
-      <div class="fr">${ro ? `<span class="muted">&#128274; Exploring. ${biomeUnlocked(ci, bi) ? `Learn all ${b.nodes.length} moves here` : `Unlock ${esc(b.name)}`} to fight this boss.</span>` : `<button class="btn ${done ? '' : 'learned'}" data-act="clear">${done ? 'Cleared &#10003; (undo)' : boss.phases.length > 1 ? 'Phase cleared' : 'Defeat the boss'}</button>`}</div>
+      <div class="fr">${ro ? `<span class="muted">&#128274; Exploring. ${biomeUnlocked(ci, bi) ? `Learn all ${b.nodes.length} moves here` : `Unlock ${esc(b.name)}`} to fight this boss.</span>` : done ? `<span class="cleared">&#10003; Cleared</span><button class="linkbtn" data-act="undo">undo</button>` : `<button class="btn todo" data-act="clear">${boss.phases.length > 1 ? `Mark phase ${ph + 1} cleared` : 'Defeat the boss'}</button>`}</div>
     </div>`, { onClose: render, cls: 'player' });
   if (boss.kind !== 'knot') {
     const code = { warden: { greenreach: 'boss-grove-warden', tidewild: 'boss-tide-warden', stormspire: 'boss-storm-warden' }[c.id], final: 'boss-aurex' }[boss.kind];
@@ -800,7 +816,7 @@ function openBoss(ci, bi, ph) {
   }
   wireVideo(m.root);
   m.root.querySelectorAll('[data-ph]').forEach(t => t.onclick = () => openBoss(ci, bi, +t.dataset.ph));
-  if (!ro) m.root.querySelector('[data-act=clear]').onclick = () => {
+  if (!ro) m.root.querySelector('[data-act=clear],[data-act=undo]').onclick = () => {
     if (done) { delete S.done['boss:' + p.id]; delete S.freed[b.id]; save(); render(); return openBoss(ci, bi, ph); }
     S.done['boss:' + p.id] = true; touch('boss:' + p.id); toast(`+${XP_PHASE} XP`);
     if (boss.phases.every(x => isDone('boss:' + x.id))) { S.freed[b.id] = true; save(); render(); victory(ci, bi); }
@@ -1087,12 +1103,12 @@ function knotBanner(ci, bi) {
   const el = document.createElement('div'); el.className = 'knot-banner';
   el.innerHTML = `<div class="kb-burst">&#10022;</div><div><div class="kicker">Still Knot broken</div><h3>${esc(b.name)} is flowing again</h3>
     <div class="muted">&#9733; ${stars} of ${max} stars here${stars < max ? ' · polish moves anytime for more' : ' · every move in flow'}</div></div>
-    ${nextB ? `<button class="btn primary small" data-act="next">On to ${esc(nextB.name)} &#8594;</button>` : ''}`;
+    <div class="kb-btns">${nextB ? `<button class="btn primary small" data-act="next">On to ${esc(nextB.name)} &#8594;</button>` : ''}<button class="btn small" data-act="stay">Stay here</button></div>`;
   document.body.appendChild(el);
   const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 400); };
-  const t = setTimeout(kill, 7000);
+  el.querySelector('[data-act=stay]').onclick = () => { kill(); el.querySelectorAll('button').forEach(b => b.disabled = true); };
   const nb = el.querySelector('[data-act=next]');
-  if (nb) nb.onclick = () => { clearTimeout(t); el.remove(); go('biome', { ci, bi: bi + 1 }); };
+  if (nb) nb.onclick = () => { el.remove(); go('biome', { ci, bi: bi + 1 }); };
 }
 
 /* ---------------- journeys between lands ---------------- */
@@ -1296,8 +1312,8 @@ const Remote = (() => {
   }
   function defaultTarget() {
     const sc = scope(), q = s => [...sc.querySelectorAll(s)].filter(visible)[0];
-    return q('.knot-banner [data-act=next]') || q('[data-star]:not(.on)') || q('[data-act=clear]') || q('[data-act=learn]')
-      || q('.node.pulse-target') || q('.node:not(.locked)') || q('.spot:not(.locked)')
+    return q('.knot-banner [data-act=next]') || q('[data-star]:not(.on)') || q('[data-act=clear]') || q('[data-v=pause]') || q('[data-act=learn]')
+      || q('[data-act=nextarea]') || q('.node.pulse-target') || q('.spot.here') || q('.node:not(.locked)') || q('.spot:not(.locked)')
       || q('.card.selected') || q('.btn.primary') || items()[0];
   }
   function ensure() {

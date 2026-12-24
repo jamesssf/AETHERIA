@@ -356,3 +356,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .wakecard p { margin: 6px 0 14px; font-size: 17px; }
 .tally { display: flex; justify-content: center; gap: clamp(14px, 3vw, 34px); margin-bottom: 16px; color: var(--ink-dim); flex-wrap: wrap; }
 .tally b { color: var(--gold); font-family: var(--display); font-size: 1.4em; }
+
+.btn.todo { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.4); }
+.cleared { color: #9be07a; font-weight: 800; padding: 8px 6px; }
+.kb-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.knot-banner .btn { white-space: nowrap; }
+.nextarea { position: absolute; right: 20px; bottom: 20px; z-index: 5; }
+.knot-banner { width: max-content; max-width: 94vw; }
+.kb-btns { flex-wrap: nowrap; }
+@media (max-width: 700px) { .knot-banner { flex-wrap: wrap; } }
