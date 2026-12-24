@@ -98,6 +98,7 @@ function rng(seed) { let s = hash(seed) || 1; return () => ((s = Math.imul(s ^ (
 
 /* ---------------- art loading ---------------- */
 const artCache = {}, artReady = {};
+const artFile = code => `assets/${code}.${typeof ASSET_FILES !== 'undefined' && ASSET_FILES[code] || 'png'}`;
 function loadArt(code, key) {
   const id = code + (key ? ':k' : '');
   if (artCache[id]) return artCache[id];
@@ -168,7 +169,7 @@ async function paintLook(code, L) {
   const img = await loadImg(await loadArt(code, true)), c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight, g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h), p = d.data;
   if (/^char-/.test(code)) {
-    const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.drawImage(await loadImg(`assets/dye-${code.slice(5)}.png`), 0, 0, w, h); const md = mg.getImageData(0, 0, w, h).data;
+    const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.drawImage(await loadImg(artFile('dye-' + code.slice(5))), 0, 0, w, h); const md = mg.getImageData(0, 0, w, h).data;
     dye(d, w, i => md[i] / 255, shopItem('outfit', L.outfit)[3]);
   } else {
     const glow = L.glow && shopItem('glow', L.glow)[3], fin = L.finish && shopItem('finish', L.finish)[3], hue = a => glow.h2 === undefined ? glow.h : glow.h + (glow.h2 - glow.h) * a;
@@ -567,7 +568,7 @@ function renderWorld() {
       ${trailSVG(smoothPath(order))}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
-        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.webp" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
+        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
         <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken();
@@ -735,7 +736,7 @@ function renderBiome() {
 let seen = null;
 function bringToLife(b, now) {
   const frame = app.querySelector('.frame'), art = $('#bioimg');
-  FX.sprites(frame, b.id, now.cp, now.filter, code => `assets/${code}.png`);
+  FX.sprites(frame, b.id, now.cp, now.filter, artFile);
   const covered = !!modalRoot.innerHTML, old = seen && seen.id === b.id ? seen : null;
   const fx = FX.canvas(frame, b.id, old && !covered ? old.cp : now.cp);
   if (fx) fx.level = now.cp;
@@ -1288,7 +1289,7 @@ function renderJourney() {
 // The player's own character and staff, placed in the arrival painting.
 function arrivalHTML(ride) {
   const who = `<img id="achar" alt=""><img id="astaff" class="spinimg" alt="">`;
-  if (ride === 'boat') return `<div class="arr boat"><div class="rock">${who}<img class="hull" src="assets/travel-boat.png" alt=""></div></div>`;
+  if (ride === 'boat') return `<div class="arr boat"><div class="rock">${who}<img class="hull" src="${artFile('travel-boat')}" alt=""></div></div>`;
   if (ride === 'walk') return `<div class="arr walk"><i class="lamp"></i>${who}</div>`;
   return `<div class="arr wind"><i class="column"></i>${who}</div>`;
 }
@@ -1323,7 +1324,7 @@ function renderShop() {
   const card = (id, name, cost, d) => { const own = !id || S.owned[tab + ':' + id];
     return `<button class="ware ${cur === id ? 'worn' : ''} ${own ? 'own' : cost > money ? 'far' : ''}" data-ware="${id}"><i style="background:${d ? chip(d) : 'repeating-linear-gradient(45deg,#596275 0 6px,#3a4152 6px 12px)'}"></i><b>${name}</b><span>${cur === id ? 'Wearing' : own ? 'Yours' : cost + ' XP'}</span></button>`; };
   app.innerHTML = `<div class="screen shop"><div class="bg" id="bg"></div>
-    <div class="shopstage"><img class="wagon" src="assets/caravan.webp" alt=""><svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
+    <div class="shopstage"><img class="wagon" src="${artFile('caravan')}" alt=""><svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
     <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Caravan</div><p id="patter">&ldquo;Nothing here makes you dance better. It only makes them look twice.&rdquo;</p></div><div class="purse"><b>${money}</b><span>XP to spend</span></div></div>
       <div class="tabs">${Object.keys(SHOP).map(k => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${SHOP[k].title}</button>`).join('')}</div>
       <div class="wares">${card('', shop.none, 0)}${shop.items.map(x => card(...x)).join('')}</div>
