@@ -49,7 +49,7 @@ const BIOME_SPOTS = {
 const CHAR_HAND = { tinker: [0.88, 0.544, 0.358], monk: [0.905, 0.535, 0.378], ranger: [0.93, 0.523, 0.486] };
 function tokenSVG([nx, ny], k = 1) {
   const id = S.char || 'ranger', [fx, fy, ar] = CHAR_HAND[id] || CHAR_HAND.ranger;
-  const h = 130 * k, w = h * ar, x = nx - 40 * k - w, y = ny - h + 20 * k;
+  const h = 130 * k, w = h * ar, x = nx - 66 * k - w, y = ny - h + 20 * k;
   const hx = x + fx * w, hy = y + fy * h, sl = h * 0.95;
   const ch = CHARACTERS.find(c => c.id === id) || CHARACTERS[0], st = STAFFS.find(z => z.id === S.staff) || STAFFS[0];
   return `<g class="token"><g class="bob">
@@ -57,7 +57,7 @@ function tokenSVG([nx, ny], k = 1) {
     <image id="tokstaff" class="spin-staff" href="${staffSVG(st)}" x="${hx - sl / 2}" y="${hy - sl / 2}" width="${sl}" height="${sl}"/>
   </g></g>`;
 }
-const RANKS = [[0, 'Apprentice'], [400, 'Spinner'], [1000, 'Weaver'], [1800, 'Flowkeeper'], [2400, 'Dragon Dancer']];
+const RANKS = [[0, 'Spark'], [400, 'Ember'], [1000, 'Flame'], [1800, 'Essence'], [2400, 'Master']];
 
 /* ---------------- state ---------------- */
 const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false, music: true, musicVol: 0.5,
@@ -75,7 +75,7 @@ function load() {
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
 
 /* ---------------- lite mode (TV sticks, low-power devices) ---------------- */
-const autoLite = () => /Android TV|AFT|BRAVIA|SMART-TV|SmartTV|GoogleTV|CrKey|\bTV\b|Leanback/i.test(navigator.userAgent)
+const autoLite = () => matchMedia('(prefers-reduced-motion: reduce)').matches || /Android TV|AFT|BRAVIA|SMART-TV|SmartTV|GoogleTV|CrKey|\bTV\b|Leanback/i.test(navigator.userAgent)
   || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
 const liteOn = () => S.lite === null ? autoLite() : S.lite;
 function applyLite() { document.documentElement.classList.toggle('lite', liteOn()); }
@@ -112,6 +112,9 @@ function loadArt(code, key) {
 // Remove the flat green background from cut-out art (characters, staffs, bosses).
 function chromaKey(img) {
   try {
+    const t = document.createElement('canvas').getContext('2d'); t.canvas.width = t.canvas.height = 1;
+    t.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+    if (t.getImageData(0, 0, 1, 1).data[3] === 0) return img.src;   // already cut out
     const c = document.createElement('canvas');
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0);
@@ -271,8 +274,25 @@ const combosUnlocked = () => S.unlockAll || !!S.freed.bridgewood;
 /* ---------------- navigation ---------------- */
 function go(screen, extra = {}) { stopTraining(); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
 function render() {
-  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, journey: renderJourney }[view.screen];
+  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, journey: renderJourney, wake: renderWake }[view.screen];
+  const key = [view.screen, view.ci, view.bi, view.i, view.j, view.stage].join('/');
+  if (view.screen !== 'intro') app.style.backgroundImage = '';
   fn();
+  if (key === lastScreen) app.querySelector('.screen')?.classList.add('nofade');
+  lastScreen = key;
+}
+let lastScreen = '';
+// Closing a popup without its close button (a win, a jump elsewhere) must also lift the "video playing" pause,
+// or the next screen stays invisible with its fade-in frozen.
+function clearModal() {
+  modalRoot.innerHTML = ''; document.documentElement.classList.remove('video-on');
+  if (activeKey) { document.removeEventListener('keydown', activeKey); activeKey = null; }
+}
+// The first open area that still has something to do.
+function currentSpot() {
+  for (let ci = 0; ci < DATA.length; ci++) for (let bi = 0; bi < DATA[ci].biomes.length; bi++)
+    if (!S.freed[DATA[ci].biomes[bi].id] && biomeUnlocked(ci, bi)) return { ci, bi };
+  return null;
 }
 function topbar({ back, title, sub, extra = '' }) {
   const ch = CHARACTERS.find(c => c.id === S.char) || CHARACTERS[0];
@@ -301,7 +321,7 @@ function wireTopbar(root, backFn) {
 
 /* ---------------- title ---------------- */
 function renderTitle() {
-  const hasSave = S.started;
+  const hasSave = S.started, here = hasSave && currentSpot();
   const st = STAFFS.find(s => s.id === S.staff) || STAFFS[0];
   app.innerHTML = `<div class="screen title-screen">
     <div class="bg" id="bg" style="background-image:url('${artReady['title-art'] || (artReady['title-art'] === '' ? sceneSVG('title', PALETTES.title) : '')}')"></div>
@@ -309,7 +329,7 @@ function renderTitle() {
       <img class="title-staff" id="tstaff" src="${artReady['title-art'] ? BLANK : staffSVG(st)}" alt="" ${artReady['title-art'] ? 'style="display:none"' : ''}>
       <div class="logo">DRAGONSTAFF<small>THE STILLNESS</small></div>
       <div class="actions">
-        ${hasSave ? `<button class="btn primary" data-act="continue">Continue</button>` : ''}
+        ${hasSave ? `<button class="btn primary" data-act="continue">Continue${here ? ` <span class="where">${esc(DATA[here.ci].biomes[here.bi].name)}</span>` : ''}</button>` : ''}
         <button class="btn ${hasSave ? '' : 'primary'}" data-act="new">New game</button>
       </div>
     </div></div>`;
@@ -318,7 +338,8 @@ function renderTitle() {
   if (artReady['title-art']) showReal(artReady['title-art']);
   else loadArt('title-art').then(url => { if (url && bg.isConnected) showReal(url); });
   const cont = app.querySelector('[data-act=continue]');
-  if (cont) cont.onclick = () => go('world');
+  if (cont) cont.onclick = () => here ? go('biome', here) : go('world');
+  FX.canvas(bg, 'title', 1);
   app.querySelector('[data-act=new]').onclick = () => {
     if (hasSave && !confirm('Start a new game? Your current progress will be erased.')) return;
     S = fresh(); save(); go('character');
@@ -378,7 +399,7 @@ function renderIntro() {
   const i = view.i || 0;
   const pals = [PALETTES.title, PALETTES.world, PALETTES.skyhold, PALETTES.stormspire, PALETTES.tidewild, PALETTES.greenreach];
   app.innerHTML = `<div class="screen intro-screen">
-    <div class="bg" id="bg" style="background-color:#000"></div>
+    <div class="bg pan${i % 3}" id="bg" style="background-color:#000"></div>
     <div class="intro-controls"><button class="btn small" data-act="skip">Skip intro</button></div>
     <div class="caption">${esc(INTRO[i])}</div>
     <div class="dots">${INTRO.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
@@ -390,6 +411,7 @@ function renderIntro() {
   loadArt('intro-' + (i + 1)).then(u => { if (!u && bgEl.isConnected) bgEl.style.backgroundImage = `url("${sceneSVG('intro' + i, pals[i])}")`; });
   const next = () => {
     clearTimeout(renderIntro._t);
+    app.style.backgroundImage = bgEl.style.backgroundImage;   // the old picture stays behind while the new one fades in
     if (i + 1 < INTRO.length) go('intro', { i: i + 1 });
     else { S.introSeen = true; save(); go('world'); }
   };
@@ -425,8 +447,21 @@ function spotSVG({ x, y, label, sub, state, color, idx }) {
   </g>`;
 }
 
+// The painting and its moving parts live in one 16:9 frame under the nodes, so they always line up,
+// and pulsing nodes never force the big picture to be redrawn.
+function frameHTML(imgId, fallback, filter = '') {
+  return `<div class="frame"><div class="artlayer" id="${imgId}" style="background-image:url('${fallback}')${filter ? `;filter:${filter}` : ''}"></div></div>`;
+}
+function hereToken(pos) { return pos ? tokenSVG([pos[0], pos[1] + 14], 0.92) : ''; }
+function dressToken() {
+  if (!$('#token')) return;
+  applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
+  applyArt($('#tokstaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'href' });
+}
+
 /* ---------------- world ---------------- */
 function renderWorld() {
+  const here = currentSpot();
   const spots = DATA.map((c, ci) => {
     const [x, y] = WORLD_SPOTS[c.id], st = continentStats(c);
     const unlocked = continentUnlocked(ci), last = c.biomes[c.biomes.length - 1];
@@ -438,12 +473,11 @@ function renderWorld() {
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
-    <div class="map-wrap"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      <image id="mapimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG('world', PALETTES.world)}"/>
+    <div class="map-wrap">${frameHTML('mapimg', sceneSVG('world', PALETTES.world))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       ${trailSVG(smoothPath(order))}
-      ${spots.map(spotSVG).join('')}
+      ${spots.map(spotSVG).join('')}${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world', { attr: 'href' }); $('#bg').classList.add('backdrop');
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken();
   wireTopbar(app, null);
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -457,7 +491,7 @@ function renderWorld() {
 
 /* ---------------- continent ---------------- */
 function renderContinent() {
-  const ci = view.ci, c = DATA[ci], pos = BIOME_SPOTS[c.id];
+  const ci = view.ci, c = DATA[ci], pos = BIOME_SPOTS[c.id], here = currentSpot();
   const spots = c.biomes.map((b, bi) => {
     const unlocked = biomeUnlocked(ci, bi);
     const state = !unlocked ? 'locked' : S.freed[b.id] ? 'done' : 'open';
@@ -470,12 +504,11 @@ function renderContinent() {
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(c.id, PALETTES[c.id])}')"></div>
     ${topbar({ back: true, title: c.name, sub: `${c.level} · ${st.done} of ${st.total} cleared` })}
-    <div class="map-wrap"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      <image id="mapimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG(c.id, PALETTES[c.id])}"/>
+    <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       ${trailSVG(smoothPath(pts), true)}${trailSVG(smoothPath(pts.slice(0, Math.max(1, freedUpTo))))}
-      ${spots.map(spotSVG).join('')}
+      ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id, { attr: 'href' }); $('#bg').classList.add('backdrop');
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken();
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -493,7 +526,10 @@ const portrait = () => window.innerHeight > window.innerWidth * 1.1;
 const TRAIL_SWEEP = [[186, 845], [559, 795], [932, 671], [1242, 590], [1304, 497], [1149, 404], [1180, 323], [1304, 261], [1335, 248]];
 const TRAILS = {
   'windmill-meadows': [[0, 826], [311, 764], [559, 671], [807, 590], [1056, 528], [1211, 472], [1242, 397], [1130, 348], [1180, 292]],
-  'twin-falls': TRAIL_SWEEP, 'bridgewood': TRAIL_SWEEP, 'lighthouse-point': TRAIL_SWEEP, 'tidepools': TRAIL_SWEEP, 'whirlpool-bay': TRAIL_SWEEP,
+  'twin-falls': TRAIL_SWEEP, 'lighthouse-point': TRAIL_SWEEP,
+  'bridgewood': TRAIL_SWEEP.map(([x, y]) => [1600 - x, y]), 'tidepools': TRAIL_SWEEP.map(([x, y]) => [1600 - x, y]),   // mirrored paintings
+  'whirlpool-bay': [[70, 868]].concat(TRAIL_SWEEP.slice(1).map(([x, y]) => [x * 1.263 - 278, y * 1.263 - 160])),   // closer framing of the same coast
+  'shifting-peaks': [[110, 800], [330, 780], [560, 800], [800, 830], [1060, 800], [1290, 740], [1440, 650], [1330, 560], [1180, 560], [1190, 420], [1290, 300], [1130, 250]],
   'mirror-lake': [[186, 870], [155, 621], [311, 497], [559, 435], [807, 385], [1056, 323], [1149, 236]],
   'weavers-jungle': [[840, 880], [760, 780], [600, 700], [470, 640], [520, 580], [640, 555], [800, 540], [900, 515], [990, 470], [940, 440], [1000, 410]],
   'pivot-isles': [[360, 625], [520, 590], [700, 550], [840, 508], [800, 472], [900, 458], [1010, 440], [1130, 440], [1240, 455], [1300, 475]],
@@ -569,20 +605,19 @@ function renderBiome() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(b.id, PALETTES[c.id])}');filter:${filter}"></div>
     ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
       extra: `<div style="width:160px" class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` })}
-    <div class="map-wrap"><svg viewBox="${tall ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
-      ${tall ? '' : `<image id="bioimg" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice" href="${sceneSVG(b.id, PALETTES[c.id])}" style="filter:${filter}"/>`}
+    <div class="map-wrap">${tall ? '' : frameHTML('bioimg', sceneSVG(b.id, PALETTES[c.id]), filter)}<svg viewBox="${tall ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
       ${trailSVG(smoothPath(trailLine))}
       ${nodesSVG}${bossSVG}
       ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall)); })()}
     </svg></div></div>`;
   applyArt($('#bg'), 'bio-' + b.id);
-  if (!tall) applyArt($('#bioimg'), 'bio-' + b.id, { attr: 'href' });
+  if (!tall) applyArt($('#bioimg'), 'bio-' + b.id);
   // After Aurex wakes, show the awake summit if that art exists.
-  if (freed && b.boss.kind === 'final') { applyArt($('#bg'), 'bio-' + b.id + '-awake'); if (!tall) applyArt($('#bioimg'), 'bio-' + b.id + '-awake', { attr: 'href' }); }
+  if (freed && b.boss.kind === 'final') { applyArt($('#bg'), 'bio-' + b.id + '-awake'); if (!tall) applyArt($('#bioimg'), 'bio-' + b.id + '-awake'); }
   // On wide screens the painting sits inside the same frame as the nodes, so they stay on its trail at any window size.
   if (!tall) { $('#bg').classList.add('backdrop'); $('#bg').style.filter = `${filter === 'none' ? '' : filter + ' '}blur(22px) brightness(.6)`; }
-  applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
-  applyArt($('#tokstaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'href' });
+  dressToken();
+  if (!tall) bringToLife(b, { cp, filter, freed, at: tokenAt, trail: trailLine, boss: [bx, by], pts, color: c.color });
   wireTopbar(app, () => (c.biomes.length === 1 ? go('world') : go('continent', { ci })));
   app.querySelectorAll('.node').forEach(g => {
     const isBoss = !!g.dataset.boss;
@@ -597,6 +632,50 @@ function renderBiome() {
     };
     g.onclick = open; g.onkeydown = e => { if (e.key === 'Enter') open(); };
   });
+}
+// Moving scenery, plus the change since the player last saw this area: color flowing back, a burst on the
+// new move, and the character walking to the next one. Held back while a popup covers the map.
+let seen = null;
+function bringToLife(b, now) {
+  const frame = app.querySelector('.frame'), art = $('#bioimg');
+  FX.sprites(frame, b.id, now.cp, now.filter, code => `assets/${code}.png`);
+  const covered = !!modalRoot.innerHTML, old = seen && seen.id === b.id ? seen : null;
+  const fx = FX.canvas(frame, b.id, old && !covered ? old.cp : now.cp);
+  if (fx) fx.level = now.cp;
+  if (covered) return;
+  const done = b.nodes.map(n => isDone(n.id));
+  if (old && !liteOn()) {
+    if (now.freed && !old.freed) {
+      // The boss just fell: color sweeps out from where it stood.
+      const veil = document.createElement('div'); veil.className = 'artlayer'; veil.style.cssText = `background-image:${art.style.backgroundImage};filter:${old.filter}`;
+      art.after(veil); art.style.filter = now.filter;
+      const at = `${now.boss[0] / 16}% ${now.boss[1] / 9}%`, t0 = performance.now();
+      const step = t => { const k = Math.min(1, (t - t0) / 2200), r = 130 * k * k * (3 - 2 * k); const m = `radial-gradient(circle at ${at}, transparent ${r - 6}%, #000 ${r}%)`; veil.style.maskImage = m; veil.style.webkitMaskImage = m; if (k < 1 && veil.isConnected) requestAnimationFrame(step); else veil.remove(); };
+      requestAnimationFrame(step);
+      burst(now.boss, '#f2c46b', 2);
+    } else if (old.filter !== now.filter) art.animate([{ filter: old.filter === 'none' ? 'grayscale(0) brightness(1)' : old.filter }, { filter: now.filter === 'none' ? 'grayscale(0) brightness(1)' : now.filter }], { duration: 1400, easing: 'ease-out' });
+    done.forEach((d, i) => { if (d && !old.done[i]) burst(now.pts[i], now.color, 1); });
+    if (old.at[0] !== now.at[0] || old.at[1] !== now.at[1]) walk(now.trail, old.at, now.at);
+  }
+  seen = { id: b.id, cp: now.cp, filter: now.filter, freed: now.freed, at: now.at, done };
+}
+function burst([x, y], color, k) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('transform', `translate(${x} ${y})`); g.style.pointerEvents = 'none';
+  let h = `<circle r="${40 * k}" fill="none" stroke="${color}" stroke-width="5" class="b-ring"/>`;
+  for (let i = 0; i < 12; i++) h += `<g transform="rotate(${i * 30})"><circle cy="${-30 * k}" r="${(i % 2 ? 5 : 7) * k ** .5}" fill="${i % 3 ? color : '#fff6d8'}" class="b-dot" style="--d:${(-46 - (i % 2) * 26) * k}px"/></g>`;
+  g.innerHTML = h; app.querySelector('.map-wrap > svg').appendChild(g); setTimeout(() => g.remove(), 1300);
+}
+function walk(trail, a, z) {
+  const line = alongTrail(trail, 240, 0), near = p => line.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1];
+  const i0 = near(a), i1 = near(z), tok = app.querySelector('.token'), t0 = performance.now() + 250, ms = Math.min(2600, 700 + Math.abs(i1 - i0) * 18);
+  const step = t => {
+    if (!tok.isConnected) return;
+    const k = Math.max(0, Math.min(1, (t - t0) / ms)), e = k * k * (3 - 2 * k), f = i0 + (i1 - i0) * e, q = line[Math.floor(f)], n = line[Math.min(239, Math.ceil(f))], u = f % 1;
+    const hop = k > 0 && k < 1 ? -Math.abs(Math.sin(t / 110)) * 7 : 0;
+    tok.setAttribute('transform', k >= 1 ? '' : `translate(${q[0] + (n[0] - q[0]) * u - z[0]} ${q[1] + (n[1] - q[1]) * u - z[1] + hop})`);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  tok.setAttribute('transform', `translate(${a[0] - z[0]} ${a[1] - z[1]})`); requestAnimationFrame(step);
 }
 let hoverEl = null;
 function showHover(text, target) {
@@ -668,7 +747,7 @@ function modal(html, { onClose, cls = '' } = {}) {
 }
 function openNode(ci, bi, i, tab = 0) {
   const c = DATA[ci], b = c.biomes[bi], n = b.nodes[i];
-  const vids = [{ label: 'Demo', id: n.v }].concat((n.tut || []).map((t, k) => ({ label: (n.tut.length > 1 ? `Lesson ${k + 1}` : 'Lesson'), id: t[0] })));
+  const vids = [{ label: 'Demo', id: n.v }].concat((n.tut || []).map((t, k) => ({ label: (n.tut.length > 1 ? `Full tutorial ${k + 1}` : 'Full tutorial'), id: t[0] })));
   const cur = vids[tab] || vids[0];
   const done = isDone(n.id), ro = !biomeUnlocked(ci, bi), st = starsOf(n.id), fade = fadeLevel(n.id);
   const m = modal(`
@@ -730,8 +809,9 @@ function openBoss(ci, bi, ph) {
 }
 function victory(ci, bi) {
   const c = DATA[ci], b = c.biomes[bi], kind = b.boss.kind;
-  modalRoot.innerHTML = '';
-  if (kind === 'warden') return go('journey', { j: ci, stage: 0 });
+  clearModal();
+  if (kind === 'warden') return go('journey', { j: ci, stage: liteOn() ? 0 : -1 });
+  if (kind === 'final') return go('wake');
   if (kind === 'knot') return knotBanner(ci, bi);
   const nextC = DATA[ci + 1];
   const nextB = c.biomes[bi + 1];
@@ -774,11 +854,11 @@ function openSettings() {
     if (e.target.checked && !confirm('Unlock every area and boss? The normal path asks you to earn each one. You can turn this back off any time; your progress is kept either way.')) { e.target.checked = false; return; }
     S.unlockAll = e.target.checked; save(); toast(S.unlockAll ? 'All areas unlocked.' : 'Locks restored.');
   };
-  r.querySelector('[data-act=char]').onclick = () => { modalRoot.innerHTML = ''; go('character'); };
-  r.querySelector('[data-act=staff]').onclick = () => { modalRoot.innerHTML = ''; go('staff'); };
-  r.querySelector('[data-act=intro]').onclick = () => { modalRoot.innerHTML = ''; go('intro', { i: 0 }); };
-  r.querySelectorAll('[data-journey]').forEach(b => b.onclick = () => { modalRoot.innerHTML = ''; go('journey', { j: +b.dataset.journey, stage: 0, replay: true }); });
-  r.querySelector('[data-act=title]').onclick = () => { modalRoot.innerHTML = ''; go('title'); };
+  r.querySelector('[data-act=char]').onclick = () => { clearModal(); go('character'); };
+  r.querySelector('[data-act=staff]').onclick = () => { clearModal(); go('staff'); };
+  r.querySelector('[data-act=intro]').onclick = () => { clearModal(); go('intro', { i: 0 }); };
+  r.querySelectorAll('[data-journey]').forEach(b => b.onclick = () => { clearModal(); go('journey', { j: +b.dataset.journey, stage: 0, replay: true }); });
+  r.querySelector('[data-act=title]').onclick = () => { clearModal(); go('title'); };
   r.querySelector('[data-act=export]').onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
@@ -793,7 +873,7 @@ function openSettings() {
   };
   r.querySelector('[data-act=reset]').onclick = () => {
     if (!confirm('Erase all progress? This cannot be undone.')) return;
-    S = fresh(); save(); modalRoot.innerHTML = ''; go('title');
+    S = fresh(); save(); clearModal(); go('title');
   };
 }
 
@@ -803,7 +883,7 @@ function openPracticeHub() {
   const inArea = view.screen === 'biome' ? DATA[view.ci].biomes[view.bi] : null;
   const areaMoves = inArea ? MOVES.filter(x => x.ci === view.ci && x.bi === view.bi && !x.boss) : [];
   const areaLearned = areaMoves.filter(x => isDone(x.key));
-  const learned = learnedMoves(), fading = fadingMoves();
+  const learned = learnedMoves(), fading = fadingMoves(), byStar = n => learned.filter(x => starsOf(x.key) === n);
   const opt = (id, label, list) => list.length ? `<button class="btn" data-train="${id}">${label} <span class="muted">(${list.length})</span></button>` : '';
   const m = modal(`
     <div class="modal-head"><div><div class="kicker">Practice</div><h2>Train hands-free</h2>
@@ -816,6 +896,7 @@ function openPracticeHub() {
       <div class="train-opts">
         ${inArea ? opt('area', `All of ${esc(inArea.name)}`, areaMoves) + opt('arealearned', `Learned in ${esc(inArea.name)}`, areaLearned) : ''}
         ${opt('learned', 'Everything you know', learned)}
+        ${opt('one', '&#9733; Can do it, not both sides yet', byStar(1))}${opt('two', '&#9733;&#9733; Both sides, not in flow yet', byStar(2))}
         ${opt('fading', '&#8635; Fading moves', fading)}
         ${!inArea && !learned.length ? '<span class="muted">Open an area to train its moves, or learn a few moves first.</span>' : ''}
       </div>
@@ -826,14 +907,14 @@ function openPracticeHub() {
   const r = m.root;
   r.querySelectorAll('[data-secs]').forEach(b => b.onclick = () => { S.trainSecs = +b.dataset.secs; save(); r.querySelectorAll('[data-secs]').forEach(x => x.classList.toggle('on', x === b)); });
   r.querySelector('#cue').onchange = e => { S.cue = e.target.checked; save(); };
-  const lists = { area: areaMoves, arealearned: areaLearned, learned, fading };
+  const lists = { area: areaMoves, arealearned: areaLearned, learned, fading, one: byStar(1), two: byStar(2) };
   r.querySelectorAll('[data-train]').forEach(b => b.onclick = () => {
     let list = lists[b.dataset.train].slice();
     if (r.querySelector('#shuf').checked) list.sort(() => Math.random() - 0.5);
-    unlockAudio(); modalRoot.innerHTML = '';
+    unlockAudio(); clearModal();
     startTraining(list, b.textContent.replace(/\s*\(\d+\)$/, '').trim());
   });
-  const cb = r.querySelector('[data-act=combos]'); if (cb) cb.onclick = () => { modalRoot.innerHTML = ''; go('combos', { back: snapshotView() }); };
+  const cb = r.querySelector('[data-act=combos]'); if (cb) cb.onclick = () => { clearModal(); go('combos', { back: snapshotView() }); };
 }
 const snapshotView = () => Object.assign({}, view);
 
@@ -1020,17 +1101,17 @@ const JOURNEYS = [
     route: [[400, 640], [520, 690], [740, 725], [960, 700], [1110, 650]],
     say: st => `The Stillness held me for a long time, and you broke it. You came to Greenreach with an empty staff and leave with ${st.moves} moves${st.flow ? `, ${st.flow} of them in flow` : ''}. My boat is yours. Sail east: the Tide Warden waits across the bay.`,
     sail: 'Across the bay, the Grove Warden’s boat carries you east.',
-    arrive: 'Tidewild. Warm wind, salt air, and the Stillness thick in the jungle. Nine places to wake.' },
+    welcome: 'Tidewild. Warm wind, salt air, and the Stillness thick in the jungle. Nine places to wake.' },
   { short: 'Climb to Stormspire', warden: 'boss-tide-warden', name: 'The Tide Warden', color: '#3fc4a8', leave: 'travel-2-leave', arrive: 'travel-2-arrive', ride: 'walk',
     route: [[1210, 590], [1290, 470], [1265, 350], [1200, 270], [1150, 215]],
     say: st => `Salt and spin, the tide turns again because of you! ${st.moves} moves of Tidewild now answer to you, and you have practiced on ${st.days} different day${st.days === 1 ? '' : 's'}. Take my lantern. The mountain pass is dark, and the Storm Warden waits at the top.`,
     sail: 'Lantern in hand, you climb the pass into the mountains.',
-    arrive: 'Stormspire. The air bites and the peaks are silent. Six places to wake on the climb to the Matrix Gate.' },
+    welcome: 'Stormspire. The air bites and the peaks are silent. Six places to wake on the climb to the Matrix Gate.' },
   { short: 'Rise to the Skyhold', warden: 'boss-storm-warden', name: 'The Storm Warden', color: '#5fb6f0', leave: 'travel-3-leave', arrive: 'travel-3-arrive', ride: 'wind',
     route: [[1150, 215], [1010, 120], [800, 95], [640, 150], [570, 215]],
     say: st => `Few ever reach the Matrix Gate. You climbed it. ${st.total} moves now turn in your hands${st.combos ? `, and ${st.combos} combo${st.combos === 1 ? '' : 's'} flowed` : ''}. All three Wardens are free, and together we can lift you to the Skyhold. Aurex sleeps there still. Wake it.`,
     sail: 'The three Wardens spin as one, and the wind lifts you into the sky.',
-    arrive: 'The Skyhold. Above the clouds, Aurex sleeps. One last dance to wake it.' },
+    welcome: 'The Skyhold. Above the clouds, Aurex sleeps. One last dance to wake it.' },
 ];
 let journeyRaf = 0;
 function journeyStats(ci) {
@@ -1043,14 +1124,18 @@ function renderJourney() {
   const next = () => go('journey', Object.assign({}, view, { stage: stage + 1 }));
   const finish = () => to.biomes.length === 1 ? go('biome', { ci: j + 1, bi: 0 }) : go('continent', { ci: j + 1 });
   const skip = `<div class="intro-controls"><button class="btn small" data-act="skip">Skip</button></div>`;
-  if (stage === 0) {
+  if (stage === -1) {
+    app.innerHTML = `<div class="screen journey"><div class="bg" id="bg"></div>${skip}<div class="shatter"></div></div>`;
+    applyArt($('#bg'), jr.leave);
+    loadArt(jr.warden, true).then(u => { const h = app.querySelector('.shatter'); if (h) u ? shatter(h, u, next) : next(); });
+  } else if (stage === 0) {
     const text = jr.say(journeyStats(j));
     app.innerHTML = `<div class="screen journey">
       <div class="bg" id="bg" style="background-image:url('${sceneSVG('leave' + j, PALETTES[from.id])}')"></div>${skip}
       <div class="speaker"><img id="wardenart" src="${charSVG({ color: jr.color })}" alt=""></div>
       <div class="speech"><div class="kicker">${esc(jr.name)}, freed</div><p id="say"></p>
         <button class="btn primary" data-act="next" style="visibility:hidden">Continue &#8594;</button></div></div>`;
-    applyArt($('#bg'), jr.leave);
+    applyArt($('#bg'), jr.leave); FX.canvas(app.querySelector('.bg'), jr.leave, 1);
     // Freed Warden art if it exists, otherwise the frozen portrait.
     loadArt(jr.warden + '-free', true).then(u => { const el = $('#wardenart'); if (!el) return; if (u) el.src = u; else applyArt(el, jr.warden, { key: true, attr: 'src' }); });
     // Type the words out, the way a character speaks; a click shows it all at once.
@@ -1109,12 +1194,55 @@ function renderJourney() {
   } else {
     app.innerHTML = `<div class="screen intro-screen journey">
       <div class="bg" id="bg" style="background-image:url('${sceneSVG('arrive' + j, PALETTES[to.id])}')"></div>${skip}
-      <div class="caption">${esc(jr.arrive)}</div>
+      <div class="frame arriving">${arrivalHTML(jr.ride)}</div>
+      <div class="caption">${esc(jr.welcome)}</div>
       <div class="journey-go"><button class="btn primary" data-act="next">Enter ${esc(to.name)} &#8594;</button></div></div>`;
-    applyArt($('#bg'), jr.arrive);
+    applyArt($('#bg'), jr.arrive); FX.canvas(app.querySelector('.bg'), jr.arrive, 1);
+    applyArt($('#achar'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'src' }); applyArt($('#astaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'src' });
     app.querySelector('[data-act=next]').onclick = finish;
   }
   const sk = app.querySelector('[data-act=skip]'); if (sk) sk.onclick = e => { e.stopPropagation(); finish(); };
+}
+// The player's own character and staff, placed in the arrival painting.
+function arrivalHTML(ride) {
+  const who = `<img id="achar" alt=""><img id="astaff" class="spinimg" alt="">`;
+  if (ride === 'boat') return `<div class="arr boat"><div class="rock">${who}<img class="hull" src="assets/travel-boat.png" alt=""></div></div>`;
+  if (ride === 'walk') return `<div class="arr walk"><i class="lamp"></i>${who}</div>`;
+  return `<div class="arr wind"><i class="column"></i>${who}</div>`;
+}
+// The crystal shakes, cracks, and bursts into pieces of its own picture.
+function shatter(host, url, done) {
+  const img = new Image();
+  img.onload = () => {
+    const w = img.naturalWidth, h = img.naturalHeight, H = innerHeight * 0.8, W = H * w / h;
+    host.innerHTML = `<div class="crystal" style="width:${W}px;height:${H}px"></div><div class="flash"></div>`;
+    const box = host.firstChild, cols = 5, rows = 6, P = [];
+    for (let y = 0; y <= rows; y++) { P[y] = []; for (let x = 0; x <= cols; x++) { const j = v => (x % cols && y % rows ? (Math.random() - .5) * v : 0); P[y][x] = [x / cols * 100 + j(15), y / rows * 100 + j(12)]; } }
+    const piece = pts => {
+      const d = document.createElement('div'), cx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3 - 50, cy = (pts[0][1] + pts[1][1] + pts[2][1]) / 3 - 50;
+      d.style.cssText = `position:absolute;inset:0;background:url("${url}") center/100% 100%;clip-path:polygon(${pts.map(p => p[0] + '% ' + p[1] + '%').join(',')});transform-origin:${cx + 50}% ${cy + 50}%`;
+      box.appendChild(d);
+      const f = 1.2 + Math.random() * 1.6, n = () => Math.random() - .5;
+      d.animate([{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'none', offset: .52, easing: 'cubic-bezier(.1,.6,.4,1)' },
+        { transform: `translate(${cx * f}%, ${cy * f + 14}%) rotate(${n() * 320}deg) scale(${.5 + Math.random() * .4})`, opacity: 0, offset: 1 }], { duration: 2900, fill: 'forwards' });
+    };
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const a = P[y][x], b = P[y][x + 1], c = P[y + 1][x + 1], d = P[y + 1][x]; if ((x + y) % 2) { piece([a, b, c]); piece([a, c, d]); } else { piece([a, b, d]); piece([b, c, d]); } }
+    const cracks = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); cracks.setAttribute('viewBox', '0 0 100 100'); cracks.setAttribute('preserveAspectRatio', 'none'); cracks.setAttribute('class', 'cracks');
+    let paths = ''; for (let k = 0; k < 9; k++) { let a = k / 9 * 6.28 + Math.random() * .4, x = 50, y = 48, d = `M${x} ${y}`; for (let i = 0; i < 5; i++) { a += (Math.random() - .5) * 1.1; x += Math.cos(a) * 8.5; y += Math.sin(a) * 8; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; } paths += `<path d="${d}" pathLength="1" style="animation-delay:${.35 + k * .09}s"/>`; }
+    cracks.innerHTML = paths; box.appendChild(cracks);
+    setTimeout(() => { if (host.isConnected) done(); }, 2750);
+  };
+  img.onerror = done; img.src = url;
+}
+/* ---------------- the ending ---------------- */
+function renderWake() {
+  const known = MOVES.filter(x => !x.boss && isDone(x.key)).length, flow = MOVES.filter(x => !x.boss && starsOf(x.key) === 3).length;
+  app.innerHTML = `<div class="screen wake"><div class="bg" id="bg"></div><div class="bg wakeart" id="bg2"></div><div class="wakelight"></div>
+    <div class="wakecard"><h2>Aurex wakes.</h2><p>The great dragon stirs, and all of Rotara begins to turn again. Aurex leaves you a gift: its own staff.</p>
+      <div class="tally"><span><b>${known}</b> moves learned</span><span><b>${flow}</b> in flow</span><span><b>${S.days.length}</b> day${S.days.length === 1 ? '' : 's'} of practice</span></div>
+      <button class="btn primary" data-act="ok">Claim the staff</button></div></div>`;
+  applyArt($('#bg'), 'bio-aurex-summit'); applyArt($('#bg2'), 'bio-aurex-summit-awake'); FX.canvas(app.querySelector('.wakelight'), 'wake', 1);
+  app.querySelector('[data-act=ok]').onclick = () => { S.staff = 'aurex'; save(); go('staff'); };
 }
 function boatSVG() {
   return svgURI(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 107"><path d="M10 60 L180 60 L160 95 L30 95 Z" fill="#7a5230" stroke="#3a2614" stroke-width="3"/>
