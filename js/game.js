@@ -561,7 +561,7 @@ function renderWorld() {
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
         ${selSVG(vx, vy, 77)}
-        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.png" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>
+        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.webp" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>
         <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken();
@@ -1350,7 +1350,7 @@ function renderShop() {
   const card = (id, name, cost, d) => { const own = !id || S.owned[tab + ':' + id];
     return `<button class="ware ${cur === id ? 'worn' : ''} ${own ? 'own' : cost > money ? 'far' : ''}" data-ware="${id}"><i style="background:${d ? chip(d) : 'repeating-linear-gradient(45deg,#596275 0 6px,#3a4152 6px 12px)'}"></i><b>${name}</b><span>${cur === id ? 'Wearing' : own ? 'Yours' : cost + ' XP'}</span></button>`; };
   app.innerHTML = `<div class="screen shop"><div class="bg" id="bg"></div>
-    <div class="shopstage"><img class="wagon" src="assets/caravan.png" alt=""><svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
+    <div class="shopstage"><img class="wagon" src="assets/caravan.webp" alt=""><svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
     <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Caravan</div><p id="patter">&ldquo;Nothing here makes you dance better. It only makes them look twice.&rdquo;</p></div><div class="purse"><b>${money}</b><span>XP to spend</span></div></div>
       <div class="tabs">${Object.keys(SHOP).map(k => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${SHOP[k].title}</button>`).join('')}</div>
       <div class="wares">${card('', shop.none, 0)}${shop.items.map(x => card(...x)).join('')}</div>
@@ -1546,7 +1546,7 @@ window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { las
 (function boot() {
   const keyed = c => /^(char|staff|boss)-/.test(c) || c === 'travel-boat';
   const all = typeof ASSET_FILES !== 'undefined' ? Object.keys(ASSET_FILES) : [];
-  const rank = c => c === 'title-art' ? 0 : /^(char|staff)-/.test(c) ? 1 : /^intro-/.test(c) ? 2 : /^map-/.test(c) ? 3 : 4;
+  const rank = c => c === 'title-art' ? 0 : /^(char|staff)-/.test(c) ? 1 : /^(intro-|cursor-)/.test(c) ? 2 : /^map-/.test(c) ? 3 : 4;
   const order = all.sort((a, b) => rank(a) - rank(b)).map(c => [c, keyed(c)]);
   const first = order.filter(([c]) => rank(c) <= 1);
   if (S.char) loadLook('char-' + S.char); if (S.staff) loadLook('staff-' + S.staff);

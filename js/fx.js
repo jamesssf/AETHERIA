@@ -6,7 +6,7 @@ window.FX = (() => {
     'title': { parts: [['motes', 34, '#ffe9b0']] },
     'windmill-meadows': { sprites: [mill(906, 299, 150), mill(557, 297, 58), mill(679, 324, 42), mill(1137, 352, 56), mill(1985, 283, 106)], parts: [['pollen', 26, '#fffbe0']] },
     'twin-falls': { falls: [[286, 128, 426, 465, 9], [522, 128, 632, 400, 7]], parts: [['pollen', 14, '#f4ffd8']] },
-    'mirror-lake': { sprites: [{ art: 'fx-wheel', x: 1302.2, y: 646.2, r: 55.6, squash: 1.164, secs: 16, off: 0 }, { art: 'fx-wheel-front', box: [1226.7, 560, 180, 160] }], parts: [['pollen', 18, '#ffffff'], ['glint', 16, '#ffffff', [600, 420, 1230, 560]]] },
+    'mirror-lake': { sprites: [{ sheet: 'fx-wheel', cols: 6, rows: 4, secs: 2.4, box: [1226.7, 560, 180, 160] }], parts: [['pollen', 18, '#ffffff'], ['glint', 16, '#ffffff', [600, 420, 1230, 560]]] },
     'bridgewood': { parts: [['leaves', 20, '#b9d36a'], ['fireflies', 14, '#ffe98a']] },
     'lighthouse-point': { beam: [481, 145], parts: [['glint', 22, '#ffe2b0', [0, 260, 420, 600]]] },
     'tidepools': { parts: [['glint', 24, '#fff0dc', [780, 260, 1600, 420]], ['pollen', 10, '#ffe0c8']] },
@@ -107,6 +107,25 @@ window.FX = (() => {
     }
     g.globalAlpha = 1;
   }
+  // A thing turning in depth (the waterwheel): pre-drawn frames shown in turn, which costs a TV stick almost nothing.
+  function flipbook(host, s, level, filter) {
+    const c = document.createElement('canvas'), im = new Image(), [x, y, bw, bh] = s.box, total = s.cols * s.rows; let at = 0, last = 0, shown = -1;
+    c.className = 'sprite'; c.style.cssText = `left:${x / 16}%;top:${y / 9}%;width:${bw / 16}%;height:${bh / 9}%;filter:${filter}`; host.appendChild(c);
+    im.onload = () => {
+      const fw = c.width = im.naturalWidth / s.cols, fh = c.height = im.naturalHeight / s.rows, g = c.getContext('2d');
+      const show = f => { shown = f; g.clearRect(0, 0, fw, fh); g.drawImage(im, (f % s.cols) * fw, Math.floor(f / s.cols) * fh, fw, fh, 0, 0, fw, fh); };
+      show(0); if (level < 0.01 || calm.matches) return;
+      const speed = total / s.secs * (0.3 + 0.7 * level);
+      const step = now => {
+        if (!c.isConnected) return; requestAnimationFrame(step);
+        if (document.hidden || document.documentElement.classList.contains('video-on')) { last = 0; return; }
+        if (last) at = (at + Math.min(0.2, (now - last) / 1000) * speed) % total; last = now;
+        const f = Math.floor(at); if (f !== shown) show(f);
+      };
+      requestAnimationFrame(step);
+    };
+    im.src = `assets/${s.sheet}.${ASSET_FILES[s.sheet]}`;
+  }
   // Cut-out pieces of the painting (windmill sails, whirlpools). Plain images, so even a TV stick turns them smoothly.
   function sprites(host, id, level, filter, src) {
     (SCENES[id]?.mist || []).forEach(([y, h, op, secs], i) => {   // low drifting snow-mist
@@ -115,7 +134,7 @@ window.FX = (() => {
     (SCENES[id]?.sprites || []).forEach(s => {
       const w = document.createElement('div'), im = document.createElement('img');
       w.className = 'sprite'; w.style.cssText = `left:${(s.x - s.r) / 16}%;top:${(s.y - s.r) / 9}%;width:${s.r / 8}%;height:${s.r / 4.5}%;transform:scaleY(${s.squash || 1});filter:${filter}`;
-      if (s.box) { const [x, y, bw, bh] = s.box; w.style.cssText = `left:${x / 16}%;top:${y / 9}%;width:${bw / 16}%;height:${bh / 9}%;filter:${filter}`; im.alt = ''; im.className = 'still'; im.src = src(s.art); w.appendChild(im); return host.appendChild(w); }
+if (s.sheet) return flipbook(host, s, level, filter);
       im.alt = ''; im.src = src(s.art); im.style.animationDuration = `${s.secs / (0.3 + 0.7 * level)}s`; im.style.animationDelay = `-${s.off / 10}s`;
       if (level < 0.01) im.style.animationName = 'none';
       w.appendChild(im); host.appendChild(w);
