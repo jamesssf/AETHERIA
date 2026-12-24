@@ -32,6 +32,12 @@ Drop images into `assets/` using the codes from the art prompt doc (for example 
 python3 tools/build_data.py tools/seed.json js/data.js
 ```
 
+After adding or renaming art in `assets/`, refresh the art list (the game only loads files on this list):
+
+```
+python3 tools/build_assets.py
+```
+
 ## Run locally
 
 ```

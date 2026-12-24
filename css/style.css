@@ -50,19 +50,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- selection ---------- */
 .select-screen { background: radial-gradient(1200px 700px at 50% 0%, #22304a 0%, #0c0f16 70%); }
-.select-screen .head { text-align: center; padding: 38px 20px 8px; }
-.select-screen h1 { font-family: var(--display); font-size: clamp(26px, 3.4vw, 42px); margin: 0 0 6px; }
-.cards { display: flex; gap: 22px; justify-content: center; align-items: stretch; padding: 24px; flex-wrap: wrap; overflow-y: auto; }
-.card { width: 270px; background: rgba(255,255,255,.04); border: 2px solid var(--line); border-radius: 22px; padding: 16px; text-align: center; transition: transform .2s, border-color .2s, background .2s; }
+.select-screen .head { text-align: center; padding: clamp(14px, 5vh, 38px) 20px 4px; }
+.select-screen h1 { font-family: var(--display); font-size: clamp(22px, min(3.4vw, 6vh), 42px); margin: 0 0 4px; }
+.cards { flex: 1; min-height: 0; display: flex; gap: clamp(10px, 1.8vw, 22px); justify-content: center; align-items: center; padding: clamp(10px, 3vh, 24px) 24px; flex-wrap: nowrap; overflow: hidden; }
+.card { flex: 0 1 270px; min-width: 0; background: rgba(255,255,255,.04); border: 2px solid var(--line); border-radius: 22px; padding: 16px; text-align: center; transition: transform .2s, border-color .2s, background .2s; }
 .card:hover { transform: translateY(-4px); }
 .card.selected { border-color: var(--gold); background: rgba(242,196,107,.08); box-shadow: 0 0 40px rgba(242,196,107,.18); }
 .card.locked { opacity: .45; cursor: default; }
-.card .art { height: 300px; display: grid; place-items: center; }
-.card .art img { max-width: 100%; max-height: 300px; }
+.card .art { height: clamp(90px, calc(100vh - 340px), 300px); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.card .art img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 .card .staff-art img { width: 100%; animation: spin 7s linear infinite; }
-.card .name { font-family: var(--display); font-weight: 700; font-size: 20px; margin-top: 8px; }
-.card .desc { font-size: 14px; color: var(--ink-dim); margin-top: 4px; }
-.select-footer { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 8px 20px 32px; flex-wrap: wrap; }
+.card .name { font-family: var(--display); font-weight: 700; font-size: clamp(16px, 3.4vh, 20px); margin-top: 6px; }
+.card .desc { font-size: clamp(12px, 2.5vh, 14px); color: var(--ink-dim); margin-top: 4px; }
+.select-footer { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 4px 20px clamp(14px, 5vh, 32px); flex-wrap: wrap; }
 .select-footer input { background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 12px 18px; font: inherit; width: 240px; }
 
 /* ---------- intro ---------- */
@@ -139,7 +139,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .topbar .sub, .topbar .bar, .topbar .chip:first-of-type { display: none; }
   .title-screen .center { margin: 10vh auto auto; }
   .biome-hud { left: 10px; right: 10px; bottom: 10px; min-width: 0; }
-  .card { width: 100%; max-width: 330px; }
+  .cards { flex-wrap: wrap; overflow-y: auto; align-items: flex-start; }
+  .card { flex: 1 1 100%; max-width: 330px; }
   .card .art { height: 220px; }
 }
 .spin-staff { animation: spin 2.6s linear infinite; transform-box: fill-box; transform-origin: center; }
@@ -277,4 +278,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .modal.player .pfoot { grid-template-columns: 1fr 1fr; }
   .pfoot .vctl { grid-column: 1 / -1; grid-row: 2; }
   .pfoot .btn.small, .pfoot .tab { font-size: 13px; padding: 7px 10px; }
+}
+.screen.boot { background: #0c0f16; display: grid; place-items: center; }
+.boot-msg { font-family: var(--display); color: var(--ink-dim); letter-spacing: .2em; animation: fadein 1s ease .4s both; }
+/* Small or TV-scaled screens (many TVs report 960x540): keep the top bar on one tidy line. */
+@media (max-width: 1100px) and (min-width: 701px) {
+  .topbar { gap: 8px; padding: 10px 12px; }
+  .topbar .title { font-size: 16px; white-space: nowrap; }
+  .topbar .sub { font-size: 11px; white-space: nowrap; }
+  .topbar .chip, .topbar .btn.small { font-size: 12px; padding: 6px 10px; white-space: nowrap; }
+  .topbar .iconbtn { width: 34px; height: 34px; font-size: 15px; }
+  .chip .avatar { width: 20px; height: 20px; }
 }

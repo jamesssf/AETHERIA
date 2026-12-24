@@ -104,7 +104,9 @@ function loadArt(code, key) {
     img.onerror = () => tryExt(exts.slice(1)).then(resolve);
     img.src = `assets/${code}.${exts[0]}`;
   });
-  artCache[id] = tryExt(['png', 'jpg', 'webp']).then(img => img ? (key ? chromaKey(img) : img.src) : null).then(url => { artReady[id] = url || ''; return url; });
+  const known = typeof ASSET_FILES !== 'undefined' ? ASSET_FILES : null;
+  if (known && !known[code]) { artReady[id] = ''; return (artCache[id] = Promise.resolve(null)); }
+  artCache[id] = tryExt(known ? [known[code]] : ['png', 'jpg', 'webp']).then(img => img ? (key ? chromaKey(img) : img.src) : null).then(url => { artReady[id] = url || ''; return url; });
   return artCache[id];
 }
 // Remove the flat green background from cut-out art (characters, staffs, bosses).
@@ -124,22 +126,32 @@ function chromaKey(img) {
     return c.toDataURL('image/png');
   } catch (e) { return img.src; }
 }
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function applyArt(el, code, { key = false, attr = 'bg' } = {}) {
-  const set = url => {
-    if (attr === 'bg') el.style.backgroundImage = `url("${url}")`;
-    else if (attr === 'href') el.setAttribute('href', url);
-    else el.src = url;
-    el.dataset.real = '1';
+  const get = () => attr === 'bg' ? el.style.backgroundImage : attr === 'href' ? el.getAttribute('href') : el.getAttribute('src');
+  const put = v => {
+    if (attr === 'bg') el.style.backgroundImage = v ? (v.startsWith('url(') || v === 'none' ? v : `url("${v}")`) : 'none';
+    else if (attr === 'href') el.setAttribute('href', v || BLANK);
+    else el.src = v || BLANK;
   };
   const ready = artReady[code + (key ? ':k' : '')];
-  if (ready) return set(ready);
+  if (ready) { put(ready); el.dataset.real = '1'; return; }
+  // The real image is a file we haven't loaded yet. Hide the drawn placeholder while it loads,
+  // and only bring the placeholder back if the file turns out to be missing.
+  const fallback = el.dataset.fallback || get() || '';
+  if (ready === '') return;
+  el.dataset.fallback = fallback;
+  put('');
   loadArt(code, key).then(url => {
-    if (!url || !el.isConnected) return;
-    if (attr === 'bg') el.style.backgroundImage = `url("${url}")`;
-    else if (attr === 'href') el.setAttribute('href', url);
-    else el.src = url;
-    el.dataset.real = '1';
+    if (!el.isConnected) return;
+    if (url) { put(url); el.dataset.real = '1'; } else if (!el.dataset.real) put(fallback);
   });
+}
+// Fetch every image in the background (one at a time) so later screens open with art ready.
+function prefetchArt(list) {
+  let i = 0;
+  const next = () => { if (i >= list.length) return; const [code, key] = list[i++]; loadArt(code, key).then(() => setTimeout(next, 30)); };
+  next();
 }
 
 /* ---------------- placeholder art ---------------- */
@@ -292,9 +304,9 @@ function renderTitle() {
   const hasSave = S.started;
   const st = STAFFS.find(s => s.id === S.staff) || STAFFS[0];
   app.innerHTML = `<div class="screen title-screen">
-    <div class="bg" id="bg" style="background-image:url('${sceneSVG('title', PALETTES.title)}')"></div>
-    <div class="center placeholder">
-      <img class="title-staff" id="tstaff" src="${staffSVG(st)}" alt="">
+    <div class="bg" id="bg" style="background-image:url('${artReady['title-art'] || (artReady['title-art'] === '' ? sceneSVG('title', PALETTES.title) : '')}')"></div>
+    <div class="center ${artReady['title-art'] ? '' : 'placeholder'}">
+      <img class="title-staff" id="tstaff" src="${artReady['title-art'] ? BLANK : staffSVG(st)}" alt="" ${artReady['title-art'] ? 'style="display:none"' : ''}>
       <div class="logo">DRAGONSTAFF<small>THE STILLNESS</small></div>
       <div class="actions">
         ${hasSave ? `<button class="btn primary" data-act="continue">Continue</button>` : ''}
@@ -302,7 +314,9 @@ function renderTitle() {
       </div>
     </div></div>`;
   const bg = $('#bg');
-  loadArt('title-art').then(url => { if (url && bg.isConnected) { bg.style.backgroundImage = `url("${url}")`; $('#tstaff').style.display = 'none'; app.querySelector('.center').classList.remove('placeholder'); } });
+  const showReal = url => { bg.style.backgroundImage = `url("${url}")`; $('#tstaff').style.display = 'none'; app.querySelector('.center').classList.remove('placeholder'); };
+  if (artReady['title-art']) showReal(artReady['title-art']);
+  else loadArt('title-art').then(url => { if (url && bg.isConnected) showReal(url); });
   const cont = app.querySelector('[data-act=continue]');
   if (cont) cont.onclick = () => go('world');
   app.querySelector('[data-act=new]').onclick = () => {
@@ -1228,5 +1242,17 @@ const Remote = (() => {
 
 let lastPortrait = portrait();
 window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { lastPortrait = portrait(); if (!modalRoot.innerHTML) render(); } });
-render();
+// Start: wait (briefly) for the title and selection art so nothing flashes, then fetch the rest in the background.
+(function boot() {
+  const keyed = c => /^(char|staff|boss)-/.test(c) || c === 'travel-boat';
+  const all = typeof ASSET_FILES !== 'undefined' ? Object.keys(ASSET_FILES) : [];
+  const rank = c => c === 'title-art' ? 0 : /^(char|staff)-/.test(c) ? 1 : /^intro-/.test(c) ? 2 : /^map-/.test(c) ? 3 : 4;
+  const order = all.sort((a, b) => rank(a) - rank(b)).map(c => [c, keyed(c)]);
+  const first = order.filter(([c]) => rank(c) <= 1);
+  app.innerHTML = '<div class="screen boot"><div class="boot-msg">Loading&hellip;</div></div>';
+  let started = false;
+  const start = () => { if (started) return; started = true; render(); prefetchArt(order); };
+  Promise.all(first.map(([c, k]) => loadArt(c, k))).then(start);
+  setTimeout(start, 6000);
+})();
 })();
