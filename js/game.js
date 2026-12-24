@@ -423,7 +423,8 @@ function renderTitle() {
 /* ---------------- selection ---------------- */
 function renderCharacter() {
   const pick = S.char || 'ranger';
-  app.innerHTML = `<div class="screen select-screen">
+  app.innerHTML = `<div class="screen select-screen charpick">
+    <input id="pname" type="text" maxlength="24" placeholder="Your name (optional)" value="${esc(S.name)}">
     <div class="head"><h1>Choose your flow artist</h1><div class="muted">Your choice is cosmetic. Every path through Rotara is the same.</div></div>
     <div class="cards">${CHARACTERS.map(c => `
       <button class="card ${c.id === pick ? 'selected' : ''}" data-id="${c.id}">
@@ -431,7 +432,6 @@ function renderCharacter() {
         <div class="name">${c.name}</div><div class="desc">${c.desc}</div>
       </button>`).join('')}</div>
     <div class="select-footer">
-      <input id="pname" type="text" maxlength="24" placeholder="Your name (optional)" value="${esc(S.name)}">
       <button class="btn primary" data-act="next">Choose your staff &#8594;</button>
     </div></div>`;
   app.querySelectorAll('[data-char]').forEach(img => applyArt(img, 'char-' + img.dataset.char, { key: true, attr: 'src' }));
@@ -474,7 +474,8 @@ function renderIntro() {
   const pals = [PALETTES.title, PALETTES.world, PALETTES.skyhold, PALETTES.stormspire, PALETTES.tidewild, PALETTES.greenreach];
   app.innerHTML = `<div class="screen intro-screen">
     <div class="bg pan${i % 3}" id="bg" style="background-color:#000"></div>
-    <div class="intro-controls"><button class="btn small" data-act="skip">Skip intro</button></div>
+    <div class="intro-controls"><button class="btn small" data-act="skip">Skip story</button></div>
+    <button class="btn primary slidenext" data-act="nextslide">${i + 1 < INTRO.length ? 'Next' : 'Begin'} &#8594;</button>
     <div class="caption">${esc(INTRO[i])}</div>
     <div class="dots">${INTRO.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
   </div>`;
@@ -483,14 +484,15 @@ function renderIntro() {
   if (artReady['intro-' + (i + 1)] === '') bgEl.style.backgroundImage = `url("${sceneSVG('intro' + i, pals[i])}")`;
   else applyArt(bgEl, 'intro-' + (i + 1));
   loadArt('intro-' + (i + 1)).then(u => { if (!u && bgEl.isConnected) bgEl.style.backgroundImage = `url("${sceneSVG('intro' + i, pals[i])}")`; });
-  const next = () => {
-    clearTimeout(renderIntro._t);
+  const next = byHand => {
+    clearTimeout(renderIntro._t); if (byHand === true && i + 1 < INTRO.length) Music.seek((i + 1) * 9);   // the score has nine seconds per picture
     app.style.backgroundImage = bgEl.style.backgroundImage;   // the old picture stays behind while the new one fades in
     if (i + 1 < INTRO.length) go('intro', { i: i + 1 });
     else { S.introSeen = true; save(); go('world'); }
   };
   renderIntro._t = setTimeout(next, 9000);
-  app.querySelector('.screen').onclick = e => { if (!e.target.closest('[data-act=skip]')) next(); };
+  app.querySelector('.screen').onclick = e => { if (!e.target.closest('[data-act=skip]')) next(true); };
+  renderIntro.back = () => { if (i) { clearTimeout(renderIntro._t); Music.seek((i - 1) * 9); go('intro', { i: i - 1 }); } };
   app.querySelector('[data-act=skip]').onclick = () => { clearTimeout(renderIntro._t); S.introSeen = true; save(); go('world'); };
 }
 
@@ -914,6 +916,7 @@ function openBoss(ci, bi, ph) {
 function victory(ci, bi) {
   const c = DATA[ci], b = c.biomes[bi], kind = b.boss.kind;
   clearModal();
+  if (kind !== 'knot') $('#toast').hidden = true;   // don't cover the scene's buttons
   if (kind === 'warden') return go('journey', { j: ci, stage: liteOn() ? 0 : -1 });
   if (kind === 'final') return go('wake');
   if (kind === 'knot') return knotBanner(ci, bi);
@@ -1230,7 +1233,8 @@ function renderJourney() {
   const finish = () => to.biomes.length === 1 ? go('biome', { ci: j + 1, bi: 0 }) : go('continent', { ci: j + 1 });
   const skip = `<div class="intro-controls"><button class="btn small" data-act="skip">Skip</button></div>`;
   if (stage === -1) {
-    app.innerHTML = `<div class="screen journey"><div class="bg" id="bg"></div>${skip}<div class="shatter"></div></div>`;
+    app.innerHTML = `<div class="screen journey"><div class="bg" id="bg"></div>${skip}<div class="shatter"></div><button class="btn primary slidenext" data-act="nextslide">Next &#8594;</button></div>`;
+    app.querySelector('[data-act=nextslide]').onclick = next;
     applyArt($('#bg'), jr.leave);
     loadArt(jr.warden, true).then(u => { const h = app.querySelector('.shatter'); if (h) u ? shatter(h, u, next) : next(); });
   } else if (stage === 0) {
@@ -1239,16 +1243,16 @@ function renderJourney() {
       <div class="bg" id="bg" style="background-image:url('${sceneSVG('leave' + j, PALETTES[from.id])}')"></div>${skip}
       <div class="speaker"><img id="wardenart" src="${charSVG({ color: jr.color })}" alt=""></div>
       <div class="speech"><div class="kicker">${esc(jr.name)}, freed</div><p id="say"></p>
-        <button class="btn primary" data-act="next" style="visibility:hidden">Continue &#8594;</button></div></div>`;
+        <button class="btn primary" data-act="next">Continue &#8594;</button></div></div>`;
     applyArt($('#bg'), jr.leave); FX.canvas(app.querySelector('.bg'), jr.leave, 1);
     // Freed Warden art if it exists, otherwise the frozen portrait.
     loadArt(jr.warden + '-free', true).then(u => { const el = $('#wardenart'); if (!el) return; if (u) el.src = u; else applyArt(el, jr.warden, { key: true, attr: 'src' }); });
     // Type the words out, the way a character speaks; a click shows it all at once.
-    const p = $('#say'), btn = app.querySelector('[data-act=next]'); let n = 0;
-    const tick = () => { n += 2; p.textContent = text.slice(0, n); if (n < text.length) journeyRaf = requestAnimationFrame(tick); else btn.style.visibility = 'visible'; };
+    const p = $('#say'), btn = app.querySelector('[data-act=next]'); let n = 0, done = false;
+    const tick = () => { n += 2; p.textContent = text.slice(0, n); if (n < text.length) journeyRaf = requestAnimationFrame(tick); else done = true; };
     tick();
-    app.querySelector('.speech').onclick = e => { if (e.target === btn) return; cancelAnimationFrame(journeyRaf); p.textContent = text; btn.style.visibility = 'visible'; };
-    btn.onclick = next;
+    app.querySelector('.speech').onclick = e => { if (e.target === btn) return; cancelAnimationFrame(journeyRaf); p.textContent = text; done = true; };
+    btn.onclick = () => { if (done) return next(); cancelAnimationFrame(journeyRaf); p.textContent = text; done = true; };   // first press finishes the line
   } else if (stage === 1) {
     const d = smoothPath(jr.route);
     const ch = CHARACTERS.find(c => c.id === S.char) || CHARACTERS[0], st = STAFFS.find(z => z.id === S.staff) || STAFFS[0];
@@ -1274,7 +1278,7 @@ function renderJourney() {
         <defs><radialGradient id="lg"><stop offset="0" stop-color="#7ff5e4" stop-opacity=".9"/><stop offset="1" stop-color="#7ff5e4" stop-opacity="0"/></radialGradient>
           <radialGradient id="wg"><stop offset="0" stop-color="#fff6d6" stop-opacity=".85"/><stop offset="1" stop-color="#c58af0" stop-opacity="0"/></radialGradient></defs>
       </svg></div>
-      <div class="caption top">${esc(jr.sail)}</div></div>`;
+      <div class="caption top">${esc(jr.sail)}</div><button class="btn primary slidenext" data-act="nextslide">Next &#8594;</button></div>`;
     applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world', { attr: 'href' });
     applyArt($('#jchar'), 'char-' + ch.id, { key: true, attr: 'href' }); applyArt($('#jstaff'), 'staff-' + st.id, { key: true, attr: 'href' });
     if (jr.ride === 'boat') applyArt($('#boatimg'), 'travel-boat', { key: true, attr: 'href' });
@@ -1420,12 +1424,13 @@ const Music = (() => {
   }
   // Swap to the music that belongs to this screen, fading between them.
   function setScene(s) { if (s === scene) return; scene = s; if (playing) next(); else song = null; }
+  function seek(t) { if (!playing || scene !== 'prologue' || song !== 'prologue') return; ramp(0, 180, () => { try { el.currentTime = t; } catch (e) { /* not loaded yet */ } if (el.paused) el.play().catch(() => {}); ramp(level(), 350); }); }
   function next() { if (!playing) return load(); ramp(0, 500, () => { load(); el.play().then(() => ramp(level(), 800)).catch(() => {}); }); }
   function start() { if (playing) return; playing = true; if (!song) load(); el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
   function stop() { if (!playing) return; playing = false; ramp(0, 600, () => el.pause()); }
   function setVolume() { if (playing) { clearInterval(fade); el.volume = level(); } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) el.pause(); else if (playing) el.play().catch(() => {}); });
-  return { start, stop, setVolume, next, setScene, get title() { return SONGS[song] || SCENES[song] || ''; }, get playing() { return playing; } };
+  return { start, stop, setVolume, next, seek, setScene, get title() { return SONGS[song] || SCENES[song] || ''; }, get playing() { return playing; } };
 })();
 // Browsers only allow sound after a click or key press, so start on the first one.
 // The TV app allows it right away, so also try by itself, and keep listening until it really plays.
@@ -1457,7 +1462,7 @@ const Remote = (() => {
   }
   function defaultTarget() {
     const sc = scope(), q = s => [...sc.querySelectorAll(s)].filter(visible)[0];
-    return q('.knot-banner [data-act=next]') || q('[data-star]:not(.on)') || q('[data-act=clear]') || q('[data-v=pause]') || q('[data-act=learn]')
+    return q('[data-act=nextslide]') || q('.speech [data-act=next]') || q('.knot-banner [data-act=next]') || q('[data-star]:not(.on)') || q('[data-act=clear]') || q('[data-v=pause]') || q('[data-act=learn]')
       || q('[data-act=nextarea]') || q('.node.pulse-target') || q('.spot.here') || q('.node:not(.locked)') || q('.spot:not(.locked)')
       || q('.ware.worn') || q('.card.selected') || q('.btn.primary') || items()[0];
   }
@@ -1471,6 +1476,7 @@ const Remote = (() => {
     const all = items(); if (!all.length) return;
     const cur = document.activeElement;
     if (!cur || !all.includes(cur)) return focus(defaultTarget());
+    if (dir === 'down' && cur.matches('.select-screen .card')) return focus(app.querySelector('.select-footer .btn.primary'));   // down always leads onward
     const [cx, cy] = center(cur), cr = cur.getBoundingClientRect(); let best = null, bestScore = Infinity;
     for (const el of all) {
       if (el === cur) continue;
@@ -1509,11 +1515,13 @@ const Remote = (() => {
       if (a && a.type === 'range' && (dir === 'left' || dir === 'right')) return;
       if (view.screen === 'train' && !modalRoot.innerHTML && (dir === 'left' || dir === 'right')) return;  // training uses left/right for prev/next
       e.preventDefault(); e.stopPropagation();
+      if (view.screen === 'intro' && !modalRoot.innerHTML && (dir === 'left' || dir === 'right')) { if (dir === 'left') renderIntro.back(); else press(app.querySelector('[data-act=nextslide]')); return; }   // right and left turn the pages
       if (!document.activeElement || document.activeElement === document.body || !scope().contains(document.activeElement)) return focus(defaultTarget());
       return move(dir);
     }
     if (e.key === 'MediaTrackNext' || e.keyCode === 176 || e.keyCode === 87 && e.key !== 'w' && e.key !== 'W') { e.preventDefault(); return Music.next(); }
     if (isBack) { e.preventDefault(); return back(); }
+    if (!on && view.screen === 'intro' && !modalRoot.innerHTML && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return press(app.querySelector('[data-act=nextslide]')); }
     if ((e.key === 'Enter' || e.key === 'Select' || e.key === 'Accept' || e.keyCode === 13 || e.keyCode === 23 || e.keyCode === 66) && on) {
       const t = document.activeElement;
       if (t && t !== document.body && !(t.tagName === 'INPUT' && t.type === 'text')) { e.preventDefault(); e.stopPropagation(); press(t); }
