@@ -69,4 +69,3 @@ python3 -m http.server 8000
 - `tools/trace_trails.py` writes `js/trails.js`: the footpath through every painting and the winding routes on the land maps.
 - `tools/animate_maps.py` makes the world and land map moving parts (floating isle, clouds, windmills, whirls) from `art-src/`.
 - `tools/render_cyclone.py` renders the turning funnel, cloud ring and prayer flags.
-- Optional art: `caravan-air` (flying cart, top left of the world map) and `caravan-landed` (16:9 shop backdrop). The game uses them as soon as they exist; run `tools/build_assets.py` after adding.

@@ -447,8 +447,3 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 .warden { pointer-events: none; }
 .warden:not(.free) image { animation: frost 4.5s ease-in-out infinite alternate; }
 @keyframes frost { from { opacity: .84; } to { opacity: 1; } }
-/* the flying cart, and the same cart landed for the shop */
-.aircart { animation: aircart 5s ease-in-out infinite alternate; }
-@keyframes aircart { from { transform: translateY(-7px); } to { transform: translateY(8px); } }
-.caravan:hover .aircart { filter: brightness(1.12); }
-.shop.landed .bg { filter: none; background-position: left center; }

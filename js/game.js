@@ -98,7 +98,6 @@ function rng(seed) { let s = hash(seed) || 1; return () => ((s = Math.imul(s ^ (
 
 /* ---------------- art loading ---------------- */
 const artCache = {}, artReady = {};
-const hasArt = code => typeof ASSET_FILES !== 'undefined' && !!ASSET_FILES[code];
 const artFile = code => `assets/${code}.${typeof ASSET_FILES !== 'undefined' && ASSET_FILES[code] || 'png'}`;
 function loadArt(code, key) {
   const id = code + (key ? ':k' : '');
@@ -583,7 +582,7 @@ function renderWorld() {
     const state = !unlocked ? 'locked' : S.freed[last.id] ? 'done' : 'open';
     return { x, y, label: c.name, sub: `${c.level} · ${st.done}/${st.total}`, state, color: c.color, idx: ci, here: !!here && here.ci === ci };
   });
-  const land = here ? here.ci : DATA.length - 1, flying = hasArt('caravan-air'), [vx, vy] = flying ? [176, 236] : CARAVAN_SPOTS[DATA[land].id];   // the flying cart hangs in the top left sky; until its art exists, the wagon follows you from land to land
+  const land = here ? here.ci : DATA.length - 1, [vx, vy] = CARAVAN_SPOTS[DATA[land].id];   // the merchant travels to whichever land you're in
   const pts = spots.map(s => [s.x, s.y]);
   const order = [0, 1, 2, 3].map(i => pts[i]);
   app.innerHTML = `<div class="screen">
@@ -593,7 +592,7 @@ function renderWorld() {
       ${trailSVG(mapLine('world', order), 'sea', () => 9)}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
-        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/>${flying ? `<g class="aircart"><image href="${artFile('caravan-air')}" x="${vx - 125}" y="${vy - 160}" width="250" height="250"/></g>` : `<g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>`}${selSVG(vx, vy, 94)}
+        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
         <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); stirMap('world');
@@ -1328,19 +1327,18 @@ function shatter(host, url, done) {
 }
 /* ---------------- the caravan ---------------- */
 function renderShop() {
-  const landed = hasArt('caravan-landed');   // the cart, come down to the grass
   const tab = view.tab || 'outfit', shop = SHOP[tab], cur = (S.look || {})[tab] || '', money = wallet();
   const chip = d => Array.isArray(d) ? `rgb(${hslRGB(...d).map(Math.round)})` : d.h2 !== undefined ? `conic-gradient(${[0, 1, 2, 3, 4, 5, 6].map(k => `rgb(${hslRGB(d.h + (d.h2 - d.h) * (k < 4 ? k / 3 : (6 - k) / 3), .9, .6).map(Math.round)})`)})` : `radial-gradient(circle, #fff, rgb(${hslRGB(d.h, d.s ?? .95, .58).map(Math.round)}) 55%)`;
   const card = (id, name, cost, d) => { const own = !id || S.owned[tab + ':' + id];
     return `<button class="ware ${cur === id ? 'worn' : ''} ${own ? 'own' : cost > money ? 'far' : ''}" data-ware="${id}"><i style="background:${d ? chip(d) : 'repeating-linear-gradient(45deg,#596275 0 6px,#3a4152 6px 12px)'}"></i><b>${name}</b><span>${cur === id ? 'Wearing' : own ? 'Yours' : cost + ' XP'}</span></button>`; };
-  app.innerHTML = `<div class="screen shop ${landed ? 'landed' : ''}"><div class="bg" id="bg"></div>
-    <div class="shopstage">${landed ? '' : `<img class="wagon" src="${artFile('caravan')}" alt="">`}<svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
+  app.innerHTML = `<div class="screen shop"><div class="bg" id="bg"></div>
+    <div class="shopstage"><img class="wagon" src="${artFile('caravan')}" alt=""><svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
     <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Caravan</div><p id="patter">&ldquo;Nothing here makes you dance better. It only makes them look twice.&rdquo;</p></div><div class="purse"><b>${money}</b><span>XP to spend</span></div></div>
       <div class="tabs">${Object.keys(SHOP).map(k => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${SHOP[k].title}</button>`).join('')}</div>
       <div class="wares">${card('', shop.none, 0)}${shop.items.map(x => card(...x)).join('')}</div>
       <div class="buybar"><span id="picked">Choose something to try it on.</span><button class="btn primary" data-act="buy" disabled>Buy</button></div>
       <div class="muted shopnote">Level ${level()} ${rank()}. Buying uses up XP, but your level and rank never go down.</div></div></div>`;
-  applyArt($('#bg'), landed ? 'caravan-landed' : 'bio-bridgewood'); dressToken();
+  applyArt($('#bg'), 'bio-bridgewood'); dressToken();
   const say = t => { $('#patter').textContent = t; };
   let picked = null;
   const buy = app.querySelector('[data-act=buy]'), note = $('#picked');
