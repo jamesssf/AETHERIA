@@ -41,7 +41,7 @@ const PALETTES = {
 const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
 const CARAVAN_SPOTS = { greenreach: [148, 758], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [860, 330] };
 const BIOME_SPOTS = {
-  greenreach: [[400, 640], [440, 345], [1090, 696], [1254, 339]],
+  greenreach: [[400, 640], [440, 345], [1090, 696], [1107, 212]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
   stormspire: [[265, 640], [655, 665], [805, 475], [995, 325], [683, 292], [826, 118]],
   skyhold: [[800, 450]],
@@ -541,6 +541,11 @@ function trailSVG(line, cls = '', width = () => 10) {
   });
   return `<path class="footpath ${cls}" d="M${L.join('L')}L${R.reverse().join('L')}Z"/>`;
 }
+// Trees, rocks and walls that stand in front hide the stretch of path behind them.
+function behind(id, svg) {
+  const d = TRAIL_HIDE[id]; if (!d) return svg;
+  return `<mask id="trailmask" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><rect width="1600" height="900" fill="#fff"/><path d="${d}" fill="#000"/></mask><g mask="url(#trailmask)">${svg}</g>`;
+}
 // The line through a land map: the way in, each stop, and the winding stretch between them.
 function mapLine(id, stops, upto = stops.length) {
   const legs = MAP_TRAILS[id] || [], out = [...(legs[0] || [])];
@@ -589,7 +594,7 @@ function renderWorld() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG('world', PALETTES.world))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(mapLine('world', order), 'sea', () => 9)}
+      ${behind('world', trailSVG(mapLine('world', order), 'sea', () => 9))}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
@@ -624,7 +629,7 @@ function renderContinent() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(c.id, PALETTES[c.id])}')"></div>
     ${topbar({ back: true, title: c.name, sub: `${c.level} · ${st.done} of ${st.total} cleared` })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(mapLine(c.id, pts), 'dim')}${trailSVG(mapLine(c.id, pts, freedUpTo))}
+      ${behind(c.id, trailSVG(mapLine(c.id, pts), 'dim') + trailSVG(mapLine(c.id, pts, freedUpTo)))}
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); stirMap(c.id);
@@ -658,7 +663,15 @@ function alongTrail(line, count, from = 0.06) {
 const depth = (y, tall) => tall ? 1 : 0.68 + 0.32 * Math.min(1, y / 860);
 function biomePoints(n, id) {
   const pts = [], count = n + 1, tall = portrait();
-  if (!tall && TRAILS[id]) return alongTrail(TRAILS[id], count);
+  if (!tall && TRAILS[id]) {
+    const at = alongTrail(TRAILS[id], count), boss = at[count - 1];   // the boss stands at the very end of the path
+    const apart = p => Math.hypot(p[0] - boss[0], p[1] - boss[1]) >= 88 * depth(boss[1]);
+    if (n > 1 && !at.slice(0, n).every(apart)) {   // too tight at the top: share the moves out over the stretch before it
+      const fine = alongTrail(TRAILS[id], 400); let end = 399; while (end > 60 && !apart(fine[end])) end--;
+      return [...alongTrail(fine.slice(0, end + 1), n, 0), boss];
+    }
+    return at;
+  }
   for (let i = 0; i < count; i++) {
     const t = count === 1 ? 0.5 : i / (count - 1);
     let x, y;
@@ -711,7 +724,7 @@ function renderBiome() {
     ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
       extra: `<div style="width:160px" class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` })}
     <div class="map-wrap">${tall ? '' : frameHTML('bioimg', sceneSVG(b.id, PALETTES[c.id]), filter)}<svg viewBox="${tall ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
-      ${trailSVG(trailLine, '', y => 13 * (tall ? 1 : 0.42 + 0.58 * Math.min(1, y / 860)))}
+      ${behind(tall ? '' : b.id, trailSVG(trailLine, '', y => 13 * (tall ? 1 : 0.42 + 0.58 * Math.min(1, y / 860))))}
       ${tall ? '' : wardenSVG(b.id, freed)}${nodesSVG}${bossSVG}
       ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall)); })()}
     </svg></div>${freed && c.biomes[bi + 1] ? `<button class="btn primary nextarea" data-act="nextarea">On to ${esc(c.biomes[bi + 1].name)} &#8594;</button>` : ''}</div>`;
