@@ -426,7 +426,7 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 
 /* parrots, fish and kites */
 .drift.parrot { animation-name: parrot; animation-timing-function: ease-in-out; }
-@keyframes parrot { 0%, 34%, 60%, 74%, 100% { transform: none; } 38% { transform: scale(1.05, .9); } 41% { transform: translateY(-5%) scale(.97, 1.07); } 45% { transform: scale(1.05, .9); } 48% { transform: translateY(-5%) scale(.97, 1.07); } 52% { transform: scale(1.04, .93); } 80% { transform: rotate(-8deg); } 86% { transform: rotate(6deg); } 92% { transform: rotate(-5deg); } }
+@keyframes parrot { 0%, 34%, 60%, 74%, 100% { transform: none; } 38% { transform: scale(1.05, .9); } 41% { transform: translateY(-2%) scale(.97, 1.07); } 45% { transform: scale(1.05, .9); } 48% { transform: translateY(-2%) scale(.97, 1.07); } 52% { transform: scale(1.04, .93); } 80% { transform: rotate(-8deg); } 86% { transform: rotate(6deg); } 92% { transform: rotate(-5deg); } }
 .drift.fish { animation-name: fish; animation-timing-function: ease-in-out; }
 @keyframes fish { 0% { transform: none; } 12% { transform: translate(calc(var(--dx) * .25), calc(var(--dy) * .5)) rotate(-3deg); } 30% { transform: translate(calc(var(--dx) * .68), calc(var(--dy) * -.2)) rotate(3deg); } 46% { transform: translate(var(--dx), var(--dy)); } 50% { transform: translate(var(--dx), var(--dy)) scaleX(-1); } 66% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * .1)) scaleX(-1) rotate(3deg); } 84% { transform: translate(calc(var(--dx) * .2), calc(var(--dy) * .8)) scaleX(-1) rotate(-3deg); } 96% { transform: scaleX(-1); } 100% { transform: none; } }
 .drift.kite { animation-name: kite; animation-timing-function: ease-in-out; animation-direction: alternate; }

@@ -63,8 +63,23 @@ def cut(name, items, prefix, mode='diff', k=(12, 26), grow=5):
         out(f'fx-{prefix}{n}', up(im), up(a).clip(0, 1)); pv = pv or ((x0 + x1) / 2, (y0 + y1) / 2); print(f"['{prefix}{n}', {int(x0)}, {int(y0)}, {int(x1 - x0)}, {int(y1 - y0)}, {round((pv[0] - x0) / (x1 - x0) * 100)}, {round((pv[1] - y0) / (y1 - y0) * 100)}],")
     jpg(name, healed)
 box = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-def parrots(): cut('bio-weavers-jungle', [([(1367, 160), (1369, 148), (1379, 142), (1395, 142), (1409, 150), (1415, 161), (1429, 170), (1438, 185), (1442, 198), (1430, 204), (1417, 209), (1405, 216), (1399, 220), (1389, 212), (1382, 198), (1380, 180), (1383, 174), (1374, 177)], (1408, 214)),
-    ([(1425, 120), (1428, 108), (1439, 103), (1453, 105), (1465, 114), (1471, 127), (1483, 135), (1491, 150), (1497, 168), (1502, 188), (1489, 193), (1474, 192), (1460, 186), (1446, 168), (1439, 150), (1438, 138), (1442, 131), (1433, 135)], (1478, 192))], 'parrot', 'solid', grow=7)
+def parrots():
+    """The birds sit on a branch, so what's behind them is filled in two parts: pale jungle light above it, wood below."""
+    name = 'bio-weavers-jungle'; im = rd(name); H, W = im.shape[:2]
+    birds = [([(1367, 160), (1369, 148), (1379, 142), (1395, 142), (1409, 150), (1415, 161), (1429, 170), (1438, 185), (1442, 198), (1430, 204), (1417, 209), (1405, 216), (1399, 220), (1389, 212), (1382, 198), (1380, 180), (1383, 174), (1374, 177)], (1408, 214)),
+        ([(1425, 120), (1428, 108), (1439, 103), (1453, 105), (1465, 114), (1471, 127), (1483, 135), (1491, 150), (1497, 168), (1502, 188), (1489, 193), (1474, 192), (1460, 186), (1446, 168), (1439, 150), (1438, 138), (1442, 131), (1433, 135)], (1478, 192))]
+    masks = []
+    for q, _ in birds: m = np.zeros((H, W), np.uint8); cv2.fillPoly(m, [np.int32(q)], 255); masks.append(m)
+    both = masks[0] | masks[1]; wide = cv2.dilate(both, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
+    top = np.interp(np.arange(W), [1300, 1380, 1397, 1420, 1440, 1458, 1478, 1500, 1530], [262, 232, 221, 207, 198, 190, 181, 166, 140]); yy = np.arange(H)[:, None]; above = yy < top[None] - 1
+    unknown = wide.copy(); unknown[(~above) & (yy < 380)] = 255; x0, x1, y0, y1 = 1330, 1540, 70, 260; near = np.zeros((H, W), np.uint8); near[y0 - 12:y1, x0 - 12:x1] = 1; unknown = unknown * near
+    light = cv2.inpaint(im.astype(np.uint8), unknown, 4, cv2.INPAINT_TELEA).astype(F); light = np.where((wide > 0)[..., None], G(light, 3), light); wood = cv2.inpaint(im.astype(np.uint8), cv2.dilate(both, np.ones((3, 3), np.uint8)), 4, cv2.INPAINT_TELEA).astype(F)
+    grain = G(np.random.default_rng(7).normal(0, 1, (H, W)).astype(F), .8)[..., None] * 5; w1 = G(((wide > 0) & above).astype(F), 1.0)[..., None]; w2 = ((both > 0) & ~above).astype(F)[..., None]
+    done = im * (1 - w1) + (light + grain) * w1; done = done * (1 - w2) + wood * w2
+    for n, (m, (q, pv)) in enumerate(zip(masks, birds), 1):
+        a = G(cv2.dilate(m, np.ones((3, 3), np.uint8)).astype(F) / 255, .8); ys, xs = np.where(a > .05); X0, X1, Y0, Y1 = xs.min() - 2, xs.max() + 3, ys.min() - 2, ys.max() + 3; up = lambda z: cv2.resize(z[Y0:Y1, X0:X1], None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        out(f'fx-parrot{n}', up(im), up(a).clip(0, 1)); print(f"['parrot{n}', {X0}, {Y0}, {X1 - X0}, {Y1 - Y0}, {round((pv[0] - X0) / (X1 - X0) * 100)}, {round((pv[1] - Y0) / (Y1 - Y0) * 100)}],")
+    jpg(name, done)
 def fish(): cut('bio-coral-deep', [(box(72, 976, 129, 1014), None), ([(176, 992), (196, 988), (184, 962), (222, 972), (240, 1000), (250, 1012), (236, 1030), (216, 1044), (190, 1026), (174, 1016)], None), (box(456, 1046, 548, 1102), None), (box(586, 1080, 670, 1118), None),
     (box(2003, 924, 2080, 968), None), (box(2068, 976, 2144, 1010), None), (box(2150, 958, 2234, 1004), None), (box(1906, 1020, 1968, 1064), None), (box(1816, 1036, 1872, 1076), None)], 'fish', 'grab', grow=7)
 def kites():
