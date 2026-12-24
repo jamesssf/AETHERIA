@@ -39,6 +39,7 @@ const PALETTES = {
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
 const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
+const CARAVAN_SPOTS = { greenreach: [185, 752], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [860, 330] };
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 700], [1250, 290]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
@@ -61,7 +62,7 @@ const RANKS = [[0, 'Spark'], [400, 'Ember'], [1000, 'Flame'], [1800, 'Essence'],
 
 /* ---------------- state ---------------- */
 const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false, music: true, musicVol: 0.5,
-  stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60, lite: null });
+  stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60, lite: null, owned: {}, spent: 0, look: {} });
 let S = load();
 let view = { screen: 'title' };
 function load() {
@@ -129,23 +130,94 @@ function chromaKey(img) {
     return c.toDataURL('image/png');
   } catch (e) { return img.src; }
 }
+/* ---------------- looks: dyed outfits, staff finishes and glows, painted over the real art ---------------- */
+// Each dye is [hue 0-360, saturation, brightness]. Prices are in XP.
+const SHOP = {
+  outfit: { title: 'Outfit dye', none: 'As painted', items: [
+    ['crimson', 'Crimson', 60, [356, .62, .40]], ['ocean', 'Deep Ocean', 60, [205, .58, .36]], ['fern', 'Fern', 60, [128, .38, .36]], ['violet', 'Royal Violet', 90, [272, .46, .42]],
+    ['sun', 'Sunflower', 90, [44, .78, .52]], ['rose', 'Wild Rose', 90, [336, .52, .56]], ['shadow', 'Shadow', 140, [235, .16, .17]], ['snow', 'Snowfall', 140, [212, .22, .80]]] },
+  finish: { title: 'Staff finish', none: 'Original', items: [
+    ['cherry', 'Cherrywood', 60, [6, .58, .32]], ['cobalt', 'Cobalt', 60, [218, .62, .42]], ['jade', 'Jade', 90, [156, .46, .42]], ['bone', 'Dragonbone', 90, [42, .30, .80]],
+    ['obsidian', 'Obsidian', 140, [262, .22, .15]], ['gilded', 'Gilded', 180, [45, .84, .54]]] },
+  glow: { title: 'Staff glow', none: 'Original', items: [
+    ['blueflame', 'Blue Flame', 100, { h: 204 }], ['emerald', 'Emerald Fire', 100, { h: 138 }], ['amethyst', 'Amethyst', 100, { h: 280 }], ['rosefire', 'Rose Fire', 100, { h: 338 }],
+    ['comet', 'Comet Trail', 200, { h: 34, span: 2.3 }], ['frost', 'Frostlight', 200, { h: 190, s: .35, span: 1.7, dust: 34 }], ['starfall', 'Starfall', 260, { h: 52, s: .5, span: 2.3, dust: 80 }], ['aurora', 'Aurora', 320, { h: 150, h2: 300, span: 2.6, dust: 26 }], ['rainbow', 'Dragon Rainbow', 400, { h: 0, h2: 330, span: 2.9 }]] },
+};
+const shopItem = (kind, id) => SHOP[kind].items.find(x => x[0] === id);
+const wallet = () => Math.max(0, xp() - (S.spent || 0));
+let tryOn = null;   // what is being previewed at the caravan
+const looks = () => tryOn || S.look || {};
+function hslRGB(h, s, l) { h = ((h % 360) + 360) % 360 / 30; const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; }
+// Recolor where "where(i, x, y)" is above 0. Keeps the painted folds and shadows: only the average shade moves to the dye's.
+function dye(d, w, where, [h, s, l]) {
+  const p = d.data, L = i => (Math.max(p[i], p[i + 1], p[i + 2]) + Math.min(p[i], p[i + 1], p[i + 2])) / 510;
+  let sum = 0, n = 0; const ks = new Float32Array(p.length / 4);
+  for (let j = 0; j < ks.length; j++) { const i = j * 4; if (p[i + 3] < 8) continue; const k = where(i, j % w, (j / w) | 0); if (k > 0) { ks[j] = k; sum += L(i) * k; n += k; } }
+  const mean = sum / (n || 1), up = Math.min(1.25, Math.max(.55, l / (mean || 1)));
+  for (let j = 0; j < ks.length; j++) if (ks[j]) {
+    const i = j * 4, v = L(i), nl = Math.min(.97, Math.max(.02, l + (v - mean) * (l > .7 ? .75 : up))) * Math.min(1, v / (mean * .35)), c = hslRGB(h, s * (nl > .85 ? .6 : 1), nl), k = ks[j];
+    for (let q = 0; q < 3; q++) p[i + q] += (c[q] - p[i + q]) * k;
+  }
+}
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const lookKey = (code, L = looks()) => /^char-/.test(code) ? (L.outfit ? code + '+' + L.outfit : '') : /^staff-/.test(code) ? (L.finish || L.glow ? `${code}+${L.finish || ''}+${L.glow || ''}` : '') : '';
+async function paintLook(code, L) {
+  const img = await loadImg(await loadArt(code, true)), c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight, g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h), p = d.data;
+  if (/^char-/.test(code)) {
+    const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.drawImage(await loadImg(`assets/dye-${code.slice(5)}.png`), 0, 0, w, h); const md = mg.getImageData(0, 0, w, h).data;
+    dye(d, w, i => md[i] / 255, shopItem('outfit', L.outfit)[3]);
+  } else {
+    const glow = L.glow && shopItem('glow', L.glow)[3], fin = L.finish && shopItem('finish', L.finish)[3], hue = a => glow.h2 === undefined ? glow.h : glow.h + (glow.h2 - glow.h) * a;
+    if (fin) dye(d, w, (i, x, y) => Math.abs(x - w / 2) < w * .29 && Math.abs(y - h / 2) < h * .045 ? 1 : 0, fin);
+    if (glow) for (let i = 0, j = 0; i < p.length; i += 4, j++) {   // recolor the flames, orbs and sparks at both ends
+      if (p[i + 3] < 8) continue; const x = j % w, y = (j / w) | 0, dx = Math.abs(x - w / 2), hub = Math.hypot(dx - w * .37, y - h / 2); if (dx < w * .25 || dx < w * .31 && Math.abs(y - h / 2) < h * .035 || hub < w * .052) continue;
+      const mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]); if (mx < 95 || (mx - mn) / mx < .22 && mx < 190) continue;
+      const l = (mx + mn) / 510, q = hslRGB(hue(Math.min(1, Math.abs(y - h / 2) / (h * .2))), glow.s ?? .95, Math.min(.84, .2 + l * .68)); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2];
+    }
+    g.putImageData(d, 0, 0);
+    if (glow) {   // light around the tips and a trail behind them, drawn behind the staff; it turns with the staff
+      g.globalCompositeOperation = 'destination-over'; const R = w * .425, mid = w / 2, span = glow.span || 1.15, r = rng(L.glow), col = (a, al, li = .6) => { const q = hslRGB(hue(a), glow.s ?? .95, li); return `rgba(${q.map(Math.round)},${al})`; };
+      for (const end of [0, Math.PI]) {
+        for (let k = 0; k < (glow.dust || 0); k++) { const a = r() * span * 1.05, rr = R + (r() - .5) * w * .15, x = mid + Math.cos(end - a) * rr, y = mid + Math.sin(end - a) * rr, z = (1 + r() * 4.5) * (1 - a / span * .5); g.fillStyle = `rgba(255,255,255,${.95 - a / span * .6})`; g.beginPath(); g.moveTo(x, y - z * 2); g.lineTo(x + z * .5, y - z * .5); g.lineTo(x + z * 2, y); g.lineTo(x + z * .5, y + z * .5); g.lineTo(x, y + z * 2); g.lineTo(x - z * .5, y + z * .5); g.lineTo(x - z * 2, y); g.lineTo(x - z * .5, y - z * .5); g.fill(); }
+        for (const [wide, al, li] of [[.016, .95, .82], [.05, .55, .62], [.11, .26, .56]]) {   // one tapering ribbon, fading along its length
+          const N = 60, half = k => w * wide / 2 * (1 - k * .8), at = (k, o) => [mid + Math.cos(end - k * span) * (R + o), mid + Math.sin(end - k * span) * (R + o)];
+          g.beginPath(); for (let k = 0; k <= N; k++) g.lineTo(...at(k / N, half(k / N))); for (let k = N; k >= 0; k--) g.lineTo(...at(k / N, -half(k / N)));
+          if (g.createConicGradient) { const cg = g.createConicGradient(end - span, mid, mid), f = span / (2 * Math.PI); for (let k = 0; k <= 12; k++) { const t = k / 12; cg.addColorStop(f * t, col(1 - t, al * t ** 1.4, li)); } cg.addColorStop(Math.min(1, f + .001), 'transparent'); g.fillStyle = cg; } else g.fillStyle = col(.2, al * .6, li);
+          g.fill();
+        }
+        const x = mid + Math.cos(end) * w * .385, q = g.createRadialGradient(x, mid, 0, x, mid, w * .17); q.addColorStop(0, col(0, .7)); q.addColorStop(.5, col(.15, .28)); q.addColorStop(1, col(.3, 0)); g.fillStyle = q; g.fillRect(x - w * .2, mid - w * .2, w * .4, w * .4);
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+    return new Promise(ok => c.toBlob(b => ok(URL.createObjectURL(b))));
+  }
+  g.putImageData(d, 0, 0);
+  return new Promise(ok => c.toBlob(b => ok(URL.createObjectURL(b))));
+}
+function loadLook(code) {
+  const id = lookKey(code), L = Object.assign({}, looks()); if (!id) return loadArt(code, true);
+  if (!artCache[id]) artCache[id] = paintLook(code, L).then(u => (artReady[id] = u)).catch(() => { delete artCache[id]; return loadArt(code, true); });
+  return artCache[id];
+}
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-function applyArt(el, code, { key = false, attr = 'bg' } = {}) {
+function applyArt(el, code, { key = false, attr = 'bg', plain = false } = {}) {
+  const worn = key && !plain && lookKey(code);
   const get = () => attr === 'bg' ? el.style.backgroundImage : attr === 'href' ? el.getAttribute('href') : el.getAttribute('src');
   const put = v => {
     if (attr === 'bg') el.style.backgroundImage = v ? (v.startsWith('url(') || v === 'none' ? v : `url("${v}")`) : 'none';
     else if (attr === 'href') el.setAttribute('href', v || BLANK);
     else el.src = v || BLANK;
   };
-  const ready = artReady[code + (key ? ':k' : '')];
+  const ready = artReady[worn || code + (key ? ':k' : '')];
   if (ready) { put(ready); el.dataset.real = '1'; return; }
   // The real image is a file we haven't loaded yet. Hide the drawn placeholder while it loads,
   // and only bring the placeholder back if the file turns out to be missing.
   const fallback = el.dataset.fallback || get() || '';
   if (ready === '') return;
   el.dataset.fallback = fallback;
-  put('');
-  loadArt(code, key).then(url => {
+  if (!worn || !el.dataset.real) put('');
+  (worn ? loadLook(code) : loadArt(code, key)).then(url => {
     if (!el.isConnected) return;
     if (url) { put(url); el.dataset.real = '1'; } else if (!el.dataset.real) put(fallback);
   });
@@ -272,15 +344,15 @@ const fadingMoves = () => MOVES.filter(x => !x.boss && fadeLevel(x.key) > 0);
 const combosUnlocked = () => S.unlockAll || !!S.freed.bridgewood;
 
 /* ---------------- navigation ---------------- */
-function go(screen, extra = {}) { stopTraining(); document.querySelectorAll('.knot-banner').forEach(x => x.remove()); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
+function go(screen, extra = {}) { tryOn = null; stopTraining(); document.querySelectorAll('.knot-banner').forEach(x => x.remove()); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
 function render() {
-  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, journey: renderJourney, wake: renderWake }[view.screen];
+  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, journey: renderJourney, wake: renderWake, shop: renderShop }[view.screen];
   const key = [view.screen, view.ci, view.bi, view.i, view.j, view.stage].join('/');
   if (view.screen !== 'intro') app.style.backgroundImage = '';
   fn();
   if (key === lastScreen) app.querySelector('.screen')?.classList.add('nofade');
   lastScreen = key;
-  Music.setScene(view.screen === 'title' || ((view.screen === 'character' || view.screen === 'staff') && !S.introSeen) ? 'title' : view.screen === 'intro' ? 'prologue' : null);
+  Music.setScene(view.screen === 'title' || ((view.screen === 'character' || view.screen === 'staff') && !S.introSeen) ? 'title' : { intro: 'prologue', journey: 'voyage', wake: 'awakening', shop: 'caravan' }[view.screen] || null);
 }
 let lastScreen = '';
 // Closing a popup without its close button (a win, a jump elsewhere) must also lift the "video playing" pause,
@@ -384,7 +456,7 @@ function renderStaff() {
       <button class="btn" data-act="back">&#8592; Back</button>
       <button class="btn primary" data-act="next">${S.started ? 'Done' : 'Begin the journey'} &#8594;</button>
     </div></div>`;
-  app.querySelectorAll('[data-staff]').forEach(img => applyArt(img, 'staff-' + img.dataset.staff, { key: true, attr: 'src' }));
+  app.querySelectorAll('[data-staff]').forEach(img => applyArt(img, 'staff-' + img.dataset.staff, { key: true, attr: 'src', plain: true }));
   let sel = pick;
   app.querySelectorAll('.card:not(.locked)').forEach(card => card.onclick = () => {
     sel = card.dataset.id; app.querySelectorAll('.card').forEach(c => c.classList.toggle('selected', c === card));
@@ -471,6 +543,7 @@ function renderWorld() {
     const state = !unlocked ? 'locked' : S.freed[last.id] ? 'done' : 'open';
     return { x, y, label: c.name, sub: `${c.level} · ${st.done}/${st.total}`, state, color: c.color, idx: ci, here: !!here && here.ci === ci };
   });
+  const land = here ? here.ci : DATA.length - 1, [vx, vy] = CARAVAN_SPOTS[DATA[land].id];   // the merchant travels to whichever land you're in
   const pts = spots.map(s => [s.x, s.y]);
   const order = [0, 1, 2, 3].map(i => pts[i]);
   app.innerHTML = `<div class="screen">
@@ -478,10 +551,15 @@ function renderWorld() {
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG('world', PALETTES.world))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       ${trailSVG(smoothPath(order))}
-      ${spots.map(spotSVG).join('')}${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
+      ${spots.map(spotSVG).join('')}
+      <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
+        <g class="sel"><circle cx="${vx}" cy="${vy}" r="88" class="sel-back"/><circle cx="${vx}" cy="${vy}" r="88" class="sel-ring"/></g>
+        <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="assets/caravan.png" x="${vx - 80}" y="${vy - 78}" width="160" height="135"/></g>
+        <text class="spot-label" x="${vx}" y="${vy + 84}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 108}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
   applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); Living.attach($('#mapimg'), 'map-world');
   wireTopbar(app, null);
+  app.querySelector('.caravan').onclick = () => go('shop');
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
       const ci = +g.dataset.idx;
@@ -1257,6 +1335,43 @@ function shatter(host, url, done) {
   };
   img.onerror = done; img.src = url;
 }
+/* ---------------- the caravan ---------------- */
+function renderShop() {
+  const tab = view.tab || 'outfit', shop = SHOP[tab], cur = (S.look || {})[tab] || '', money = wallet();
+  const chip = d => Array.isArray(d) ? `rgb(${hslRGB(...d).map(Math.round)})` : d.h2 !== undefined ? `conic-gradient(${[0, 1, 2, 3, 4, 5, 6].map(k => `rgb(${hslRGB(d.h + (d.h2 - d.h) * (k < 4 ? k / 3 : (6 - k) / 3), .9, .6).map(Math.round)})`)})` : `radial-gradient(circle, #fff, rgb(${hslRGB(d.h, d.s ?? .95, .58).map(Math.round)}) 55%)`;
+  const card = (id, name, cost, d) => { const own = !id || S.owned[tab + ':' + id];
+    return `<button class="ware ${cur === id ? 'worn' : ''} ${own ? 'own' : cost > money ? 'far' : ''}" data-ware="${id}"><i style="background:${d ? chip(d) : 'repeating-linear-gradient(45deg,#596275 0 6px,#3a4152 6px 12px)'}"></i><b>${name}</b><span>${cur === id ? 'Wearing' : own ? 'Yours' : cost + ' XP'}</span></button>`; };
+  app.innerHTML = `<div class="screen shop"><div class="bg" id="bg"></div>
+    <div class="shopstage"><img class="wagon" src="assets/caravan.png" alt=""><svg viewBox="0 0 520 520">${tokenSVG([395, 450], 2.5, 20)}</svg></div>
+    <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Caravan</div><p id="patter">&ldquo;Nothing here makes you dance better. It only makes them look twice.&rdquo;</p></div><div class="purse"><b>${money}</b><span>XP to spend</span></div></div>
+      <div class="tabs">${Object.keys(SHOP).map(k => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${SHOP[k].title}</button>`).join('')}</div>
+      <div class="wares">${card('', shop.none, 0)}${shop.items.map(x => card(...x)).join('')}</div>
+      <div class="muted shopnote">Your rank counts all the XP you've ever earned. Spending never lowers it.</div></div></div>`;
+  applyArt($('#bg'), 'bio-bridgewood'); dressToken();
+  const say = t => { $('#patter').textContent = t; };
+  let armed = null;
+  const preview = id => { tryOn = Object.assign({}, S.look, { [tab]: id }); dressToken(); };
+  const disarm = () => { if (armed) { armed.classList.remove('armed'); armed.querySelector('span').textContent = armed.dataset.price; armed = null; } };
+  app.querySelectorAll('[data-ware]').forEach(b => {
+    const id = b.dataset.ware, it = id && shopItem(tab, id), own = !id || S.owned[tab + ':' + id];
+    b.dataset.price = b.querySelector('span').textContent;
+    b.onfocus = b.onmouseenter = () => { if (armed && armed !== b) disarm(); preview(id); };
+    b.onclick = () => {
+      preview(id);
+      if (!own) {
+        if (it[2] > money) return say(`“${it[1]} is ${it[2]} XP. You're ${it[2] - money} short. Learn a move or two and come back!”`);
+        if (armed !== b) { disarm(); armed = b; b.classList.add('armed'); b.querySelector('span').textContent = `Buy for ${it[2]}?`; return say(`“${it[1]}! A fine eye. Press again and it's yours.”`); }
+        S.spent = (S.spent || 0) + it[2]; S.owned[tab + ':' + id] = true;
+      }
+      S.look = Object.assign({}, S.look, { [tab]: id }); save(); tryOn = null; view.focus = id; renderShop(); lastScreen = '';
+      $('#patter').textContent = own ? '“Suits you.”' : `“A pleasure! ${it[1]} looks like it was made for you.”`;
+      const again = app.querySelector(`[data-ware="${id}"]`); if (Remote.on) Remote.focus(again);
+    };
+  });
+  app.querySelector('.wares').onmouseleave = () => { disarm(); preview(cur); };
+  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tryOn = null; view.tab = b.dataset.tab; renderShop(); if (Remote.on) Remote.focus(app.querySelector('.ware.worn') || app.querySelector('.ware')); });
+  app.querySelector('[data-act=back]').onclick = () => go('world');
+}
 /* ---------------- the ending ---------------- */
 function renderWake() {
   const known = MOVES.filter(x => !x.boss && isDone(x.key)).length, flow = MOVES.filter(x => !x.boss && starsOf(x.key) === 3).length;
@@ -1280,7 +1395,7 @@ const Music = (() => {
   const SONGS = { meadow: 'Meadow Waltz', tide: 'Low Tide', snow: 'First Snow', drift: 'Sky Drift', lantern: 'Lantern Beat', ember: 'Ember Walk', stillwater: 'Still Water' };
   const el = new Audio(); el.preload = 'auto';
   let queue = [], song = null;
-  const SCENES = { title: 'Rotara Turns', prologue: 'The Stillness' };   // the title theme loops; the prologue is scored to the story slides
+  const SCENES = { title: 'Rotara Turns', prologue: 'The Stillness', voyage: 'Setting Out', awakening: 'Aurex Wakes', caravan: 'The Caravan' };   // the title theme loops; the prologue is scored to the story slides
   let scene = null;
   function load() {
     if (scene) { song = scene; el.src = `audio/${scene}.mp3`; return; }
@@ -1340,7 +1455,7 @@ const Remote = (() => {
     const sc = scope(), q = s => [...sc.querySelectorAll(s)].filter(visible)[0];
     return q('.knot-banner [data-act=next]') || q('[data-star]:not(.on)') || q('[data-act=clear]') || q('[data-v=pause]') || q('[data-act=learn]')
       || q('[data-act=nextarea]') || q('.node.pulse-target') || q('.spot.here') || q('.node:not(.locked)') || q('.spot:not(.locked)')
-      || q('.card.selected') || q('.btn.primary') || items()[0];
+      || q('.ware.worn') || q('.card.selected') || q('.btn.primary') || items()[0];
   }
   function ensure() {
     if (!on) return;
@@ -1410,7 +1525,7 @@ const Remote = (() => {
     history.pushState({ g: 1 }, '');
     addEventListener('popstate', () => { history.pushState({ g: 1 }, ''); back(); });
   } catch (e) { /* not available */ }
-  return { get on() { return on; }, get lastKey() { return lastKey; } };
+  return { focus, get on() { return on; }, get lastKey() { return lastKey; } };
 })();
 
 let lastPortrait = portrait();
@@ -1422,6 +1537,7 @@ window.addEventListener('resize', () => { if (portrait() !== lastPortrait) { las
   const rank = c => c === 'title-art' ? 0 : /^(char|staff)-/.test(c) ? 1 : /^intro-/.test(c) ? 2 : /^map-/.test(c) ? 3 : 4;
   const order = all.sort((a, b) => rank(a) - rank(b)).map(c => [c, keyed(c)]);
   const first = order.filter(([c]) => rank(c) <= 1);
+  if (S.char) loadLook('char-' + S.char); if (S.staff) loadLook('staff-' + S.staff);
   app.innerHTML = '<div class="screen boot"><div class="boot-msg">Loading&hellip;</div></div>';
   let started = false;
   const start = () => { if (started) return; started = true; render(); if (S.music) Music.start(); prefetchArt(order); };

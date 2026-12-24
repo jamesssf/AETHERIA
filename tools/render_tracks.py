@@ -163,5 +163,42 @@ def prologue():    # scored to the six story pictures, nine seconds each
     p.pads(CH['D'][1:] + [69, 74], 52, 4.5, .015, .25); p.note('boom', 0, 52, vol=.3, wet=.5); p.note('bass', 38, 52, 4, .16)
     say('horn', [(0, 1, 69), (1, 5, 74)], 51.25, .085, -12); say('flute', [(0, 1, 76), (1, 4.6, 78)], 51.25, .055); p.note('bell', 86, 52, vol=.05, wet=.9)
     p.done('prologue', 6500, 3.6, .3)
-for f in (meadow, tide, snow, drift, lantern, ember, title, prologue):
+def voyage():      # a Warden's farewell and the road ahead: the theme at a travelling lilt
+    e = .27; bar = 6 * e; p = Piece(40 * bar, 107); al = lambda k, th, b, v, up=0: [p.note(k, m + up, b * bar + q * 2 * e * .5 * 2, d * 2 * e * .97, v, .12, .5) for q, d, m in th]
+    for b in range(40):
+        c = PR[(b // 2) % 8] if b < 32 else ['G', 'A', 'D', 'D'][(b - 32) // 2]; t = b * bar; big = 16 <= b < 32
+        if b % 2 == 0: p.pads(CH[c][1:], t, bar * 2, .013 if big else .009, .15 if big else 0); p.note('bass', CH[c][0] + (12 if CH[c][0] < 36 else 0), t, bar * 1.8, .13, 0, .1)
+        for k, i in enumerate([1, 3, 4, 2, 4, 3]): p.note('harp', CH[c][i] + 12, t + k * e, vol=.10 if k % 3 == 0 else .065, pan=(-.4, 0, .4)[k % 3], wet=.45)
+        if b >= 4: p.note('drum', 0, t, vol=.16, wet=.2); p.note('drum', 0, t + 3 * e, vol=.09, wet=.2); p.note('drum', 0, t + 5 * e, vol=.05, wet=.2)
+        if big: p.note('shaker', 0, t + 2 * e, vol=.02, pan=.4); p.note('shaker', 0, t + 5 * e, vol=.02, pan=.4)
+    def sing(k, th, b, v, up=0):
+        for q, d, m in th: p.note(k, m + up, b * bar + q * 4 * e, d * 4 * e * .97, v, .12, .5)
+    sing('flute', TH1, 0, .07); sing('flute', TH2, 8, .07); sing('horn', TH1, 16, .07, -12); sing('horn', TH2, 24, .07, -12); sing('flute', TH1, 16, .035, 12); sing('flute', TH2, 24, .04, 12); sing('flute', TH2[4:], 32 - 4, .0001)
+    p.done('voyage', 6200, 2.8, .4)
+def awakening():   # the ending: one held breath, then the theme at full height, and a quiet farewell
+    bt = .8; bar = 3 * bt; p = Piece(30 * bar, 109)
+    p.pads([50, 57], 0, bar * 2, .012); [p.note('bell', m, a, vol=.05, wet=.9) for a, m in ((.4, 81), (1.6, 86), (2.8, 90))]; p.note('boom', 0, bar * 2 - .02, vol=.4, wet=.5)
+    for b in range(2, 30):
+        i = b - 2; c = PR[i % 8] if i < 24 else ['G', 'A', 'D', 'D'][i - 24]; t = b * bar; big = i < 16
+        p.pads(CH[c][1:] + ([CH[c][3] + 12] if big else []), t, bar, .016 if big else .011, .28 if big else .05); rolls(p, c, t, bt, .1 if big else .08); p.note('bass', CH[c][0] + (12 if CH[c][0] < 36 else 0), t, bar, .17 if big else .08, 0, .1)
+        if big: p.note('boom', 0, t, vol=.2 if i % 4 == 0 else .08, wet=.4); [p.note('drum', 0, t + q * bt, vol=.09, wet=.3) for q in (1, 2, 2.5)]
+        if i % 8 == 0: p.note('bell', 86, t, vol=.05, pan=.3, wet=.9)
+    for at, th, k, v, up in [(2, TH1, 'horn', .09, -12), (6, TH2, 'horn', .09, -12), (10, TH1, 'horn', .09, -12), (14, TH2, 'horn', .09, -12), (2, TH1, 'flute', .045, 12), (10, TH1, 'flute', .05, 12), (14, TH2, 'flute', .05, 12), (10, TH1, 'horn', .05, 0), (18, TH1, 'felt', .16, 0), (22, TH2, 'flute', .065, 0)]:
+        for q, d, m in th: p.note(k, m + up, at * bar + q * bt, d * bt * .97, v, .15 if k == 'flute' else -.1, .6)
+    p.done('awakening', 7000, 3.8, .2)
+def caravan():     # the merchant: a sly little tune on plucked strings and hand drum, D harmonic minor
+    bt = 60 / 104; bar = 4 * bt; n = 32; p = Piece(n * bar, 113); C = [[38, 50, 57, 62, 65], [38, 50, 57, 62, 65], [43, 50, 55, 58, 62], [45, 52, 57, 61, 64]]; S = [69, 70, 73, 74, 76, 77, 79, 81]
+    A = [(0, .5, 74), (.5, .5, 76), (1, 1, 77), (2, .5, 76), (2.5, .5, 74), (3, 1, 73), (4, .5, 74), (4.5, .5, 73), (5, 1, 70), (6, 1.8, 69)]; B = [(0, 1, 81), (1, .5, 79), (1.5, .5, 77), (2, 1, 79), (3, .5, 77), (3.5, .5, 76), (4, .5, 77), (4.5, .5, 76), (5, .5, 74), (5.5, .5, 73), (6, 1.8, 74)]
+    for b in range(n):
+        c = C[b % 4]; t = b * bar
+        for q, i in ((0, 1), (.75, 3), (1.5, 4), (2, 2), (2.5, 3), (3.25, 4)): p.note('harp', c[i], t + q * bt, vol=.12 if q == 0 else .08, pan=-.3)
+        p.note('bass', c[0], t, bt * 1.4, .13, 0, .05); p.note('bass', c[2] - 12, t + 2 * bt, bt * 1.2, .1, 0, .05)
+        if b >= 2:
+            for q, v in ((0, .19), (1.5, .1), (2.5, .13)): p.note('drum', 0, t + q * bt, vol=v, wet=.12)
+            for q in (1, 2, 3, 3.5): p.note('tap', 0, t + q * bt, vol=.035, pan=.3)
+            for q in range(4): p.note('shaker', 0, t + (q + .5) * bt, vol=.022, pan=.5, wet=.1)
+        if b % 2 == 0 and b >= 4:
+            for q, d, m in (B if b % 8 == 4 else A): p.note('kalimba' if (b // 8) % 2 else 'harp', m, t + q * bt, vol=.13, pan=.25, wet=.35); (b >= 16 and p.note('flute', m, t + q * bt, d * bt * .9, .03, -.1, .5))
+    p.done('caravan', 6500, 1.6, .3)
+for f in (meadow, tide, snow, drift, lantern, ember, title, prologue, voyage, awakening, caravan):
     if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f(); voice.cache_clear(); pad.cache_clear()

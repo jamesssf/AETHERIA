@@ -388,3 +388,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 1240px) { .modal.player .pfoot { grid-template-columns: 1fr auto; } .pfoot .vctl { grid-column: 1 / -1; grid-row: 2; } }
 
 .pfoot .btn { white-space: nowrap; }
+
+/* ---------- the caravan ---------- */
+.caravan { cursor: pointer; }
+.caravan .rockcart { transform-box: fill-box; transform-origin: 50% 100%; animation: cart 4s ease-in-out infinite; }
+.caravan:hover .rockcart { filter: brightness(1.12); }
+@keyframes cart { 0%, 100% { transform: rotate(-.7deg); } 50% { transform: rotate(.9deg); } }
+.shop .bg { filter: brightness(.62) saturate(.9); }
+.shopstage { position: absolute; left: 0; top: 0; bottom: 0; width: 44%; overflow: hidden; }
+.shopstage .wagon { position: absolute; left: -13%; bottom: 20%; width: 88%; max-height: 74%; object-fit: contain; object-position: left bottom; }
+.shopstage svg { position: absolute; left: 21%; bottom: -4%; width: 86%; height: 78%; overflow: visible; filter: drop-shadow(0 8px 14px rgba(0,0,0,.55)); }
+.shoppanel { position: absolute; right: 2.2vw; top: 3vh; bottom: 3vh; width: 52vw; display: flex; flex-direction: column; gap: clamp(8px, 1.8vh, 16px); background: rgba(16,20,30,.93); border: 1px solid var(--line); border-radius: 22px; padding: clamp(12px, 2.4vh, 24px); }
+.shophead { display: flex; align-items: center; gap: 14px; } .shophead > div:nth-child(2) { flex: 1; } .shophead .kicker { font-family: var(--display); font-weight: 700; font-size: clamp(18px, 2.2vw, 28px); color: var(--gold); } .shophead p { margin: 2px 0 0; font-size: 14px; color: var(--ink-dim); min-height: 2.8em; }
+.purse { text-align: center; line-height: 1.1; } .purse b { display: block; font-family: var(--display); color: var(--gold); font-size: clamp(24px, 3vw, 38px); } .purse span { font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
+.shoppanel .tabs { padding: 0; }
+.wares { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; padding: 7px; align-content: start; }
+.ware { background: rgba(255,255,255,.05); border: 2px solid var(--line); border-radius: 14px; padding: 9px 5px; display: grid; justify-items: center; gap: 4px; font-size: 13px; min-width: 0; }
+.ware i { width: clamp(30px, 6.4vh, 58px); aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); } .ware b { line-height: 1.15; } .ware span { color: var(--gold); font-weight: 800; }
+.ware.own span { color: #9be07a; } .ware.far { opacity: .62; } .ware.worn { border-color: #9be07a; background: rgba(155,224,122,.1); } .ware.armed { background: var(--gold); color: #2a1a05; } .ware.armed span { color: #2a1a05; }
+.kb .ware.kbfocus { outline-offset: 1px; box-shadow: none !important; opacity: 1; }
+.shopnote { font-size: 12px; }
+@media (max-width: 760px) { .shopstage { width: 100%; bottom: 58%; } .shoppanel { left: 2vw; right: 2vw; width: auto; top: 42%; } .wares { grid-template-columns: repeat(3, 1fr); } .shophead p { min-height: 0; } }

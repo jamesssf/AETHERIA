@@ -52,6 +52,11 @@ windmill sails. Untouched originals of the edited paintings are in `art-src/`. T
 `tools/motion_maps.py`. After changing a painting, run that script and then `tools/build_assets.py`. On devices that can't keep up
 it steps itself down. `tools/render_tracks.py` composes the songs in `audio/`; the list of songs is in the Music part of `js/game.js`.
 
+## The caravan
+
+Prices and colors are in `SHOP` in `js/game.js`. Outfits are recolored in the browser through the `assets/dye-*.png` masks
+(`tools/dye_masks.py`); staff finishes and glows are painted onto the staff art. Rank uses XP earned; the shop uses XP earned minus XP spent.
+
 ## Run locally
 
 ```
