@@ -49,10 +49,12 @@ const BIOME_SPOTS = {
 };
 // Where each character's hand is in its art (fraction of width, fraction of height) and the art's width/height ratio.
 const CHAR_HAND = { tinker: [0.88, 0.544, 0.358], monk: [0.905, 0.535, 0.378], ranger: [0.93, 0.523, 0.486] };
-function tokenSVG([nx, ny], k = 1, gap = 96) {
+function tokenSVG([nx, ny], k = 1, gap = 96, stops = []) {
   const id = S.char || 'ranger', [fx, fy, ar] = CHAR_HAND[id] || CHAR_HAND.ranger;
   if (typeof Dance !== 'undefined' && Dance.has(id)) {   // the stage the dancer stands on; the canvas itself follows this box
-    const H = 180 * k, W = H * Dance.VIEW.x / Dance.VIEW.y, cx = nx - (gap + 18) * k < 66 * k ? nx + 112 * k : nx - (gap + 18) * k;
+    const H = 180 * k, W = H * Dance.VIEW.x / Dance.VIEW.y, left = nx - (gap + 18) * k, right = nx + (gap + 18) * k;
+    // stands on the left of the stop, unless that would hide more of the other stops than the right side would
+    const hides = x => stops.filter(([a, b]) => (a !== nx || b !== ny) && Math.abs(a - x) < 78 * k && b > ny - 145 * k && b < ny + 34 * k).length, cx = left < 66 * k || right < 1600 - 66 * k && hides(right) < hides(left) ? nx + (gap === 96 ? 112 : gap + 18) * k : left;
     return `<g class="token"><rect id="tokbox" x="${cx - W / 2}" y="${ny + 20 * k - H * Dance.VIEW.foot / Dance.VIEW.y}" width="${W}" height="${H}" fill="none"/></g>`;
   }
   const h = 130 * k, w = h * ar, x = nx - gap * k - w < 8 ? nx + 44 * k : nx - gap * k - w, y = ny - h + 20 * k;
@@ -826,7 +828,7 @@ function renderBiome() {
     <div class="map-wrap">${tall ? '' : frameHTML('bioimg', sceneSVG(b.id, PALETTES[c.id]), filter)}<svg viewBox="${tall ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
       ${tall ? trailSVG(trailLine, '', () => 13) : ''}
       ${tall ? '' : wardenSVG(b.id, freed)}${nodesSVG}${bossSVG}
-      ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall)); })()}
+      ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall), 96, tall ? [] : pts); })()}
     </svg></div>${freed && c.biomes[bi + 1] ? `<button class="btn primary nextarea" data-act="nextarea">On to ${esc(c.biomes[bi + 1].name)} &#8594;</button>` : ''}</div>`;
   const na = app.querySelector('[data-act=nextarea]'); if (na) na.onclick = () => go('biome', { ci, bi: bi + 1 });
   applyArt($('#bg'), 'bio-' + b.id);
