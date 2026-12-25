@@ -39,7 +39,7 @@ const PALETTES = {
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
 const WORLD_SPOTS = { greenreach: [222, 499], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
-const LABEL_SIDE = { stormspire: ['', '', '', 'r', 'l', 'r'] };   // names that sit beside their stop instead of under it, to keep the path clear
+const LABEL_SIDE = { greenreach: ['', '', '', 'l'], stormspire: ['', '', '', 'r', 'l', 'r'] };   // names that sit beside their stop instead of under it, to keep the path clear
 const CARAVAN_SPOT = [104, 766], DREAM_SPOT = [150, 146];
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 696], [1107, 212]],
@@ -587,6 +587,32 @@ function footprints(id, lines, size = () => 1) {
   let i = seen, t0 = performance.now() + 500; const pace = Math.min(150, 4200 / (steps.length - seen));
   const walkIn = t => { if (!c.isConnected) return; const want = Math.min(steps.length, seen + Math.floor((t - t0) / pace)); while (i < want) print(steps[i++]); if (i < steps.length) requestAnimationFrame(walkIn); }; requestAnimationFrame(walkIn);
 }
+// The bold kind of path: one unbroken line of dots for what lies ahead, footprints for what you've walked, ripples where it crosses water.
+const MARKED = { greenreach: true };
+function markers(id, line, stops, at) {
+  const c = document.createElement('canvas'); c.className = 'trails'; c.width = 1600; c.height = 900; app.querySelector('.frame .artlayer').after(c); const g = c.getContext('2d');
+  const area = d => { const m = document.createElement('canvas'); m.width = 400; m.height = 225; const q = m.getContext('2d', { willReadFrequently: true }); q.scale(.25, .25); if (d) d.split('Z').forEach(one => one.trim() && q.fill(new Path2D(one + 'Z'))); const p = q.getImageData(0, 0, 400, 225).data; return (x, y) => p[(Math.min(224, y >> 2) * 400 + Math.min(399, x >> 2)) * 4 + 3] > 99; };
+  const wet = area(TRAIL_WATER[id]), behind = area(BEHIND_BIG[id]), path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', smoothPath(line));
+  const L = path.getTotalLength(), marks = [], step = L / Math.round(L / 21); let side = 1;
+  for (let s = step / 2; s < L; s += step) {
+    const p = path.getPointAtLength(s), a = path.getPointAtLength(Math.max(0, s - 5)), b = path.getPointAtLength(Math.min(L, s + 5)); side = -side;
+    marks.push({ x: p.x, y: p.y, a: Math.atan2(b.y - a.y, b.x - a.x), side, kind: behind(p.x, p.y) || stops.some(q => Math.hypot(q[0] - p.x, q[1] - p.y) < 45) ? '' : wet(p.x, p.y) ? 'water' : 'land' });
+  }
+  const goal = stops[at], done = at < 0 ? 0 : !goal ? marks.length : marks.reduce((m, k, i) => { const d = Math.hypot(k.x - goal[0], k.y - goal[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1] + 1;
+  const draw = (k, walked) => {
+    if (!k.kind) return; g.save(); g.translate(k.x, k.y); g.lineJoin = 'round';
+    if (k.kind === 'water') {
+      g.lineCap = 'round'; for (const [y, w, al] of [[-3, 6.5, .95], [3, 4.2, .7]]) for (const [col, lw] of [['rgba(20,50,70,.45)', 4.4], [`rgba(255,255,255,${walked ? al : al * .75})`, 2.4]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(-w, y); g.quadraticCurveTo(-w / 2, y - 3.4, 0, y); g.quadraticCurveTo(w / 2, y + 3.4, w, y); g.stroke(); }
+    } else if (walked) {
+      g.rotate(k.a); g.translate(0, k.side * 5.6); const foot = () => { g.beginPath(); g.moveTo(-1.6, -2.3); g.bezierCurveTo(2, -3.2, 4, -4.6, 7, -4); g.bezierCurveTo(10.6, -3, 10.6, 3, 7, 3.7); g.bezierCurveTo(4, 4.2, 2, 2.6, -1.6, 2.3); g.closePath(); g.moveTo(-4.2, -2.6); g.lineTo(-4.2, 2.6); g.bezierCurveTo(-9.6, 3.6, -9.6, -3.6, -4.2, -2.6); g.closePath(); }; foot(); g.strokeStyle = 'rgba(58,34,10,.85)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff1c4'; foot(); g.fill();
+    } else { g.beginPath(); g.arc(0, 0, 4.9, 0, 6.283); g.strokeStyle = 'rgba(58,34,10,.75)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff6dc'; g.fill(); }
+    g.restore();
+  };
+  const seen = Math.min(done, (S.trod = S.trod || {})['mark-' + id] || 0); const show = n => { g.clearRect(0, 0, 1600, 900); marks.forEach((k, i) => draw(k, i < n)); }; show(seen); S.trod['mark-' + id] = done; save();
+  if (seen >= done) return; if (calmMotion()) return show(done);
+  let i = seen; const t0 = performance.now() + 600, pace = Math.min(170, 5000 / (done - seen)), walkIn = t => { if (!c.isConnected) return; const want = Math.max(i, Math.min(done, seen + Math.floor((t - t0) / pace))); if (want > i) show(i = want); if (i < done) requestAnimationFrame(walkIn); }; requestAnimationFrame(walkIn);
+}
+const BEHIND_BIG = { greenreach: 'M1232 305L1236 262L1262 252L1292 262L1312 284L1308 304L1290 318L1262 322Z' };   // the big tree under the rope bridge: the only thing the path slips behind
 // How far across the world the footprints reach: to the land you're in, or all the way once everything is free.
 function worldWalked(here) {
   if (!here) return WORLD_TRAIL.runs; const runs = WORLD_TRAIL.runs, last = [0, 7, 9, runs.length - 1][here.ci], goal = WORLD_SPOTS[DATA[here.ci].id];
@@ -697,7 +723,7 @@ function renderContinent() {
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); paintTrails(c.id, [{ line: mapLine(c.id, pts), dim: true }, { line: mapLine(c.id, pts, freedUpTo) }]); footprints(c.id, continentUnlocked(ci) ? [mapLine(c.id, pts, here && here.ci === ci ? here.bi + 1 : pts.length)] : []); stirMap(c.id);
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); if (MARKED[c.id]) markers(c.id, mapLine(c.id, pts), pts, !continentUnlocked(ci) ? -1 : here && here.ci === ci ? here.bi : pts.length); else { paintTrails(c.id, [{ line: mapLine(c.id, pts), dim: true }, { line: mapLine(c.id, pts, freedUpTo) }]); footprints(c.id, continentUnlocked(ci) ? [mapLine(c.id, pts, here && here.ci === ci ? here.bi + 1 : pts.length)] : []); } stirMap(c.id);
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
