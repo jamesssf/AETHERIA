@@ -500,11 +500,11 @@ function renderIntro() {
   INTRO.forEach((_, k) => loadArt('intro-' + (k + 1)));
   const bgEl = $('#bg');
   if (artReady['intro-' + (i + 1)] === '') bgEl.style.backgroundImage = `url("${sceneSVG('intro' + i, pals[i])}")`;
-  else applyArt(bgEl, 'intro-' + (i + 1));
+  else { applyArt(bgEl, 'intro-' + (i + 1)); putHero(bgEl, 'intro-' + (i + 1)); }
   loadArt('intro-' + (i + 1)).then(u => { if (!u && bgEl.isConnected) bgEl.style.backgroundImage = `url("${sceneSVG('intro' + i, pals[i])}")`; });
   const next = byHand => {
     clearTimeout(renderIntro._t); if (byHand === true && i + 1 < INTRO.length) Music.seek((i + 1) * 9);   // the score has nine seconds per picture
-    app.style.backgroundImage = bgEl.style.backgroundImage;   // the old picture stays behind while the new one fades in
+    app.style.backgroundImage = i + 1 < INTRO.length ? bgEl.style.backgroundImage : 'none';   // the old picture stays behind while the new one fades in
     if (i + 1 < INTRO.length) go('intro', { i: i + 1 });
     else { S.introSeen = true; save(); go('world'); }
   };
@@ -760,14 +760,17 @@ const depth = (y, tall) => tall ? 1 : 0.68 + 0.32 * Math.min(1, y / 860);
 function biomePoints(n, id) {
   const pts = [], count = n + 1, tall = portrait();
   if (!tall && TRAILS[id]) {
-    const at = alongTrail(TRAILS[id], count), boss = at[count - 1];   // the boss stands at the very end of the path
+    // Stops never stand on something the path runs behind, like the great pillar in the caves: they share out the stretches in plain sight.
+    let hid = () => false; if (TRAIL_HIDE[id]) { const h = new Path2D(TRAIL_HIDE[id]), q = document.createElement('canvas').getContext('2d'); q.lineWidth = 50; const under = p => q.isPointInPath(h, p[0], p[1]); if (alongTrail(TRAILS[id], 160).filter(under).length > 12 && alongTrail(TRAILS[id], count).slice(0, -1).some(under)) hid = p => q.isPointInPath(h, p[0], p[1]) || q.isPointInStroke(h, p[0], p[1]); }
+    const seen = pts => { const v = pts.filter(p => !hid(p)); return pts.length - v.length > 12 ? v : pts; }, whole = alongTrail(TRAILS[id], 160), open = seen(whole);
+    const at = open === whole ? alongTrail(TRAILS[id], count) : Array.from({ length: count }, (_, i) => open[Math.round(i * (open.length - 1) / Math.max(1, count - 1))]), boss = at[count - 1];   // the boss stands at the very end of the path
     // Where the path doubles back, slide the moves along it until none sits on another (or on another's stars).
-    const fine = alongTrail(TRAILS[id], 160, 0.05), gap = (a, b, need) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 0.8) / (need * depth(Math.max(a[1], b[1])));
+    const fine = seen(alongTrail(TRAILS[id], 160, 0.05)), last = fine.length - 4, gap = (a, b, need) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 0.8) / (need * depth(Math.max(a[1], b[1])));
     const room = (p, i) => at.reduce((m, q, k) => k === i ? m : Math.min(m, gap(p, q, k === n ? 88 : 66)), 9);
     for (let turn = 0; turn < 40 && at.some((p, i) => i < n && room(p, i) < 1); turn++) {
       const pos = at.map(p => fine.reduce((m, q, k) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, k] : m; }, [1e9, 0])[1]);
       for (let i = 0; i < n; i++) {
-        let best = pos[i], most = room(at[i], i); const lo = i ? pos[i - 1] + 3 : 0, hi = i < n - 1 ? pos[i + 1] - 3 : 156;
+        let best = pos[i], most = room(at[i], i); const lo = i ? pos[i - 1] + 3 : 0, hi = i < n - 1 ? pos[i + 1] - 3 : last;
         for (let k = lo; k <= hi; k++) { const r = Math.min(1.25, room(fine[k], i)); if (r > most + 0.01) { most = r; best = k; } }
         if (best !== pos[i]) { pos[i] = best; at[i] = fine[best]; }
       }
@@ -1381,7 +1384,7 @@ function renderJourney() {
       <div class="speaker"><img id="wardenart" src="${charSVG({ color: jr.color })}" alt=""></div>
       <div class="speech"><div class="kicker">${esc(jr.name)}, freed</div><p id="say"></p>
         <button class="btn primary" data-act="next">Continue &#8594;</button></div></div>`;
-    applyArt($('#bg'), jr.leave); FX.canvas(app.querySelector('.bg'), jr.leave, 1);
+    applyArt($('#bg'), jr.leave); putHero($('#bg'), jr.leave); FX.canvas(app.querySelector('.bg'), jr.leave, 1);
     // Freed Warden art if it exists, otherwise the frozen portrait.
     loadArt(jr.warden + '-free', true).then(u => { const el = $('#wardenart'); if (!el) return; if (u) el.src = u; else applyArt(el, jr.warden, { key: true, attr: 'src' }); });
     // Type the words out, the way a character speaks; a click shows it all at once.
@@ -1451,6 +1454,14 @@ function renderJourney() {
 function boatArt(id, box) {
   return `<svg ${box} viewBox="0 0 700 534"><image href="${artFile('travel-boat')}" width="700" height="534"/>
     <svg x="40" y="240" width="300" height="222" viewBox="0 0 300 222"><image id="${id}" width="300" height="380" preserveAspectRatio="xMidYMin meet"/></svg><image href="${artFile('travel-boat-front')}" width="700" height="534"/></svg>`;
+}
+// In the story paintings the player's own character stands where the apprentice was: [middle, feet, height, line the picture hides them below], in the 2400x1350 painting.
+const HEROES = { 'intro-6': [775, 1240, 640], 'travel-1-leave': [1778, 1072, 408, 'M1500 0H2100V1000L1967 999L1906 1014L1850 1027L1800 1033L1704 1038L1500 1036Z'], 'travel-2-leave': [1400, 1256, 770] };
+function putHero(bg, code) {
+  const h = HEROES[code]; if (!h || !bg) return; const [x, y, tall, clip] = h, id = S.char || 'ranger';
+  bg.insertAdjacentHTML('beforeend', `<svg class="hero" viewBox="0 0 2400 1350" preserveAspectRatio="xMidYMid slice">${clip ? `<clipPath id="heroclip"><path d="${clip}"/></clipPath>` : `<ellipse cx="${x + tall * .05}" cy="${y - 6}" rx="${tall * .24}" ry="${tall * .035}" fill="#141a20" opacity=".38" style="filter:blur(7px)"/>`}
+    <g ${clip ? 'clip-path="url(#heroclip)"' : ''}><image id="hero" x="${x - tall / 2}" y="${y - tall}" width="${tall}" height="${tall}" preserveAspectRatio="xMidYMax meet"/></g></svg>`);
+  applyArt(bg.querySelector('#hero'), 'char-' + id, { key: true, attr: 'href' });
 }
 // The player's own character and staff, placed in the arrival painting.
 function arrivalHTML(ride) {
