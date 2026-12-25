@@ -464,3 +464,4 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 .dreamt { text-align: left; background: rgba(255,255,255,.055); border: 1.5px solid var(--line); border-radius: 13px; padding: 11px 14px; font-size: 14.5px; line-height: 1.25; display: flex; gap: 10px; align-items: center; justify-content: space-between; } .dreamt b { font-weight: 700; } .dreamt span { color: var(--gold); white-space: nowrap; }
 .dreamt:hover { background: rgba(197,138,240,.2); border-color: #c58af0; }
 .charpick .card { flex: 0 1 420px; } .charpick .card .art { height: clamp(110px, calc(100vh - 330px), 400px); }
+.trails.marks { z-index: 1; }

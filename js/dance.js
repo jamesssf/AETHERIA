@@ -21,15 +21,56 @@ const Dance = (() => {
   }
   let base = [1, 0, 0, 1, 0, 0];
   const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
-  // The staff: its shaft, and a wheel of tips at each end that rolls as the staff rolls along the arms.
-  function staff(g, img, x, y, a, len, roll) {
-    const S = img.naturalWidth || img.width, L = len / .95, mid = .3, c = Math.cos(a), s = Math.sin(a), put = (sx, sw, flat) => { g.setTransform(...mul(base, [c, s, -s * flat, c * flat, x, y])); g.drawImage(img, sx * S, 0, sw * S, S, (sx - .5) * L, -L / 2, sw * L, L); };
-    const f1 = Math.cos(roll), f2 = Math.sin(roll);
-    for (const f of Math.abs(f1) > Math.abs(f2) ? [f2, f1] : [f1, f2]) { const q = Math.abs(f) < .04 ? .04 : f; put(0, .5 - mid, q); put(.5 + mid, .5 - mid, q); }
-    g.save(); g.setTransform(...mul(base, [c, s, -s, c, x, y])); g.beginPath(); g.rect(-L * .37, -L * .04, L * .74, L * .08); g.clip(); g.drawImage(img, -L / 2, -L / 2, L, L); g.restore();
+  // Where the hub sits in each staff picture (of 800), its metal, and what burns at the tips when no other fire was bought.
+  const STAFF = { oakheart: { hub: 92, metal: '#b08a5a', fire: { h: 26 } }, aurex: { hub: 137, metal: '#d2a344', fire: { h: 46, span: 1.5 } }, tidecaller: { hub: 118, metal: '#b8c6cc', tip: [0, 368, 58, 62], fire: { h: 182, s: .6, cool: 1 } }, stormforged: { hub: 143, metal: '#8f72ad', tip: [8, 362, 80, 74], fire: { h: 276, s: .7, cool: 1 } } };
+  const TIPS = 5, hsl = (h, s, l, a) => `hsla(${h},${s * 100}%,${l * 100}%,${a})`;
+  // Every tip in the round: five at each end on a wheel that rolls with the staff, seen slightly from the side. z > 0 is nearer to us.
+  function tips(p, len, roll, hub) {
+    const c = Math.cos(p[18]), s = Math.sin(p[18]), L = len / .95, out = [], reach = L * .118, axle = L * (.5 - hub / 800);
+    for (const end of [-1, 1]) for (let i = 0; i < TIPS; i++) {
+      const th = roll + i * 2 * Math.PI / TIPS + (end > 0 ? .6 : 0), z = Math.sin(th), u = end * axle + end * L * .03 + z * reach * .42, v = Math.cos(th) * reach;
+      out.push({ x: p[16] + c * u - s * v, y: p[17] + s * u + c * v, hx: p[16] + c * end * axle, hy: p[17] + s * end * axle, z });
+    }
+    return out;
   }
-  function draw(g, W, H, img, rig, stick, mv, ph, roll) {
-    const k = Math.min(H / VIEW.y, W / (VIEW.x * .84)), p = pose(mv, ph), [hx, hy, lean, nod] = p, bw = rig.body[0], ox = VIEW.x / 2 - bw / 2, oy = VIEW.foot - rig.foot; base = [k, 0, 0, k, (W - VIEW.x * k) / 2, H - VIEW.y * k];
+  // Fire: every tip sheds small puffs of flame that stay where they were shed, curl, rise and cool. Held still it burns upward; swung, it streams out behind.
+  const puffs = {}, HEAT = 8, rnd = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  function heat(f, k) {   // one lick of flame, round at the root and pointed at the tip, ready coloured: k = 0 white-hot ... HEAT-1 nearly out
+    const id = [f.h, f.h2, f.s, k].join(); if (puffs[id]) return puffs[id];
+    const u = k / (HEAT - 1), warm = f.h < 60 && f.h2 === undefined, s = warm ? Math.max(.85, f.s ?? 1) : f.s ?? .95, h = warm ? Math.min(54, f.h + 22) * (1 - u) + (f.h - 14) * u : f.h2 === undefined ? f.h + 8 - 20 * u : f.h + (f.h2 - f.h) * u, l = (f.h2 === undefined ? [.92, .76, .64, .57, .52, .47, .41, .34] : [.82, .64, .58, .55, .54, .53, .5, .42])[k];
+    const c = document.createElement('canvas'); c.width = 48; c.height = 96; const g = c.getContext('2d'), r = g.createRadialGradient(24, 68, 0, 24, 58, 56);
+    r.addColorStop(0, hsl(h, s, Math.min(.95, l + .12), 1)); r.addColorStop(.35, hsl(h, s, l, .92)); r.addColorStop(.75, hsl(h, s, l * .88, .6)); r.addColorStop(1, hsl(h, s, l * .8, .1));
+    g.filter = 'blur(2.2px)'; g.fillStyle = r; g.beginPath(); g.moveTo(24, 5); g.bezierCurveTo(30, 30, 44, 46, 43, 68); g.bezierCurveTo(42, 84, 33, 91, 24, 91); g.bezierCurveTo(15, 91, 6, 84, 5, 68); g.bezierCurveTo(4, 48, 20, 34, 24, 5); g.fill(); return (puffs[id] = c);
+  }
+  function flames(g, trail, i, t, f, near) {
+    const n = trail.length - 1, T = trail.T, big = (near ? 1 : .84) * (f.cool ? .6 : 1), N = Math.round(24 + 44 * Math.max(0, T - .3)), list = [];
+    for (let j = 0; j < N; j++) {
+      const v = t / T + j / N + i * .37, cyc = Math.floor(v), a = v - cyc, at = a * n, k = Math.min(n - 1, Math.floor(at)), u = at - k, p = trail[k][i], q = trail[k + 1][i], r1 = rnd(j + i * 31, cyc), r2 = rnd(j + 7, cyc + i * 13), old = a * T;
+      const x = p.x + (q.x - p.x) * u + (r1 - .5) * (5 + 30 * a) + Math.sin(t * 9 + i * 2 + a * 9) * 7 * a, y = p.y + (q.y - p.y) * u - old * (70 + 90 * r2) - 30 * a * a + (r2 - .5) * 6;
+      const w = trail[Math.min(n, k + 2)][i]; list.push([a, x, y, (13.5 * (a < .12 ? .72 + a * 2.3 : 1) * (1 - a) ** .6 * (.6 + .75 * r1) + 1.2) * big, Math.min(HEAT - 1, Math.floor((.13 + a * .95 + (r2 - .5) * .2) * HEAT)), (w.x - p.x) * .8 + (r1 - .5) * 16, (w.y - p.y) * .8 - 22 - 14 * r2]);
+    }
+    const [x0, y0] = [trail[0][i].x, trail[0][i].y]; list.sort((a, b) => b[0] - a[0]); const m = g.getTransform();
+    const R = 38 * big, halo = g.createRadialGradient(x0, y0, 0, x0, y0, R), hc = f.h; halo.addColorStop(0, hsl(hc, f.s ?? .95, .56, .42)); halo.addColorStop(1, hsl(hc, f.s ?? .95, .5, 0)); g.fillStyle = halo; g.fillRect(x0 - R, y0 - R, 2 * R, 2 * R);   // the light around it
+    for (const [a, x, y, r, k, dx, dy] of list) {   // each lick leans back along the way it came, and upward
+      const d = Math.hypot(dx, dy) || 1, c = -dy / d, s = dx / d, long = 1.05 + Math.min(.55, d / 70); g.setTransform(m); g.transform(c, s, -s, c, x, y); g.globalAlpha = Math.min(1, 1.2 - a * a * .9); g.drawImage(heat(f, Math.max(0, k)), -r, -r * 2.7 * long, r * 2, r * 4 * long);
+    }
+    g.setTransform(m); g.globalAlpha = 1;
+    const sparks = 2 + Math.round((f.dust || 0) / 14);   // sparks let go and drift up
+    for (let k = 0; k < sparks; k++) { const v = t * .9 + k / sparks + i * .29, cyc = Math.floor(v), u = v - cyc, q = trail[Math.min(n, 1 + Math.floor(rnd(k, cyc + i) * n))][i]; g.fillStyle = hsl(f.h2 === undefined ? f.h + 10 : f.h + (f.h2 - f.h) * u, f.s ?? .95, .8, (1 - u) * .9); g.beginPath(); g.arc(q.x + (rnd(k + 3, cyc) - .5) * 46 * u, q.y - 8 - u * 52, 2.3 - 1.4 * u, 0, 6.283); g.fill(); }
+  }
+  // The staff: its shaft and hubs, metal spokes, and what burns at the ends.
+  function staff(g, img, mv, t, kind, want) {
+    const K = STAFF[kind] || STAFF.oakheart, f = want || K.fire, painted = !want && K.tip, S = img.naturalWidth || img.width, L = mv.staff / .95, N = 13, trail = [], T = trail.T = .25 + .16 * (f.span || 1.15); let p;
+    for (let k = 0; k < N; k++) { const ph = clock(Math.max(0, t - T * k / (N - 1)), mv.secs), q = pose(mv, ph); if (!k) p = q; trail.push(tips(q, mv.staff, ph * 2 * Math.PI * 1.5, K.hub)); }
+    const now = trail[0], order = now.map((q, i) => i).sort((a, b) => now[a].z - now[b].z);
+    const spoke = i => { const q = now[i]; g.setTransform(...base); g.lineCap = 'round'; for (const [w, c] of [[6, 'rgba(40,26,14,.8)'], [3.4, K.metal]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(q.hx, q.hy); g.lineTo(q.x, q.y); g.stroke(); } };
+    const lit = i => { g.setTransform(...base); flames(g, trail, i, t, f, now[i].z > 0); if (painted) { const [sx, sy, sw, sh] = K.tip, z = L / 800, q = now[i]; g.drawImage(img, sx * S / 800, sy * S / 800, sw * S / 800, sh * S / 800, q.x - sw * z / 2, q.y - sh * z / 2, sw * z, sh * z); } };
+    order.filter(i => now[i].z <= 0).forEach(i => { spoke(i); lit(i); });
+    const c = Math.cos(p[18]), s = Math.sin(p[18]), half = L * (.5 - (K.hub - 23) / 800); g.save(); g.setTransform(...mul(base, [c, s, -s, c, p[16], p[17]])); g.beginPath(); g.rect(-half, -L * .036, half * 2, L * .072); g.clip(); g.drawImage(img, -L / 2, -L / 2, L, L); g.restore();
+    order.filter(i => now[i].z > 0).forEach(i => { spoke(i); lit(i); });
+  }
+  function draw(g, W, H, img, rig, stick, mv, t, kind, fire) {
+    const k = Math.min(H / VIEW.y, W / (VIEW.x * .84)), p = pose(mv, clock(t, mv.secs)), [hx, hy, lean, nod] = p, bw = rig.body[0], ox = VIEW.x / 2 - bw / 2, oy = VIEW.foot - rig.foot; base = [k, 0, 0, k, (W - VIEW.x * k) / 2, H - VIEW.y * k];
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); base = mul(base, [1, 0, 0, 1, ox, oy]);
     g.setTransform(...mul(base, [1, 0, 0, 1, bw / 2 + hx * .4, rig.foot + 2])); g.fillStyle = 'rgba(10,14,20,.28)'; g.beginPath(); g.ellipse(0, 0, bw * .36, 13, 0, 0, 6.283); g.fill();
     // the body sways as one piece: feet planted, hips shifting, chest leaning, head following
@@ -38,7 +79,7 @@ const Dance = (() => {
     for (let i = 0; i < cuts.length - 1; i++) { const y0 = cuts[i], y1 = cuts[i + 1], h = y1 - y0; if (h < .5) continue; const [dx0, dy0] = sway(y0), [dx1, dy1] = sway(y1); g.setTransform(...mul(base, [1, 0, (dx1 - dx0) / h, 1 + (dy1 - dy0) / h, dx0, y0 + dy0])); const o = i ? 1 : 0; g.drawImage(img, 0, y0 - o, bw, h + o, 0, -o, bw, h + o); }
     const at = q => [q[0] + hx + lean * (rig.hip - q[1]), q[1] + hy], A = [at(rig.sh[0]), [p[4], p[5]], [p[6], p[7]], [p[8], p[9]]], B = [at(rig.sh[1]), [p[10], p[11]], [p[12], p[13]], [p[14], p[15]]];
     arm(g, img, rig, 0, A); arm(g, img, rig, 1, B);
-    if (stick) staff(g, stick, p[16], p[17], p[18], mv.staff, roll);
+    if (stick) staff(g, stick, mv, t, kind, fire);
   }
   // Rolls one way for a while, eases to a stop, then rolls back the other way, like a real warm-up.
   function clock(t, secs) {
@@ -48,15 +89,15 @@ const Dance = (() => {
   }
   // Keeps a canvas dancing until it leaves the page. "look" may change at any time.
   function mount(canvas, look, place) {
-    const g = canvas.getContext('2d'); let t = Math.random() * 6, last = 0, seen = -1;
+    const g = canvas.getContext('2d'); let t = 1 + Math.random() * 6, last = 0, seen = -1;
     const step = now => {
       if (!canvas.isConnected) return; requestAnimationFrame(step);
       if (document.hidden || document.documentElement.classList.contains('video-on')) { last = 0; return; }
-      if (now - last < 30 && last) return; const { body, stick, id } = look(); if (!body || !RIGS[id]) return;
+      if (now - last < 30 && last) return; const { body, stick, id, staff: kind, fire } = look(); if (!body || !RIGS[id]) return;
       if (last && !calm.matches) t += Math.min(.1, (now - last) / 1000); last = now; if (calm.matches && seen === body) return; seen = body;
       if (place) place(canvas);
       const box = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(box.width * d), h = Math.round(box.height * d); if (!w || !h) return; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const mv = RIGS[id].moves['chi-roll'], ph = clock(t, mv.secs); draw(g, w, h, body, RIGS[id], stick, mv, ph, ph * 2 * Math.PI * 1.5);
+      const mv = RIGS[id].moves['chi-roll']; draw(g, w, h, body, RIGS[id], stick, mv, t, kind, fire);
     };
     requestAnimationFrame(step);
   }

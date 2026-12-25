@@ -17,10 +17,7 @@ m = np.zeros(wd.shape[:2], np.uint8); cv2.fillPoly(m, [np.int32(np.array(P) * K)
 s = np.s_[100:660, 640:1130]; g = gc[s].copy(); cv2.grabCut(src[s], g, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK); fg = np.isin(g, (1, 3)).astype(np.uint8) * 255
 for x0, x1 in ((536, 550), (651, 663)): fg[int(265 * K) - 100:int(404 * K) - 100, int(x0 * K) - 640:int(x1 * K) - 640] = 255
 n, lab, st, _ = cv2.connectedComponentsWithStats(fg); fg = (lab == 1 + st[1:, 4].argmax()).astype(np.uint8) * 255
-al = G(fg.astype(F), 1); fade = np.clip((404 * K - 100 - np.arange(fg.shape[0])) / 60, 0, 1)[:, None]; xs = (np.arange(fg.shape[1]) + 640) / K; wf = ((xs > 533) & (xs < 553) | (xs > 648) & (xs < 666))[None]; al = np.where(wf & (np.arange(fg.shape[0])[:, None] > 340 * K - 100), al * fade, al); isle = src.copy(); ln = np.int32(np.array([(690, 255), (668, 254), (650, 250), (628, 243), (604, 230), (585, 222)]) * K * 8); w = np.zeros(m.shape, np.uint8); cv2.polylines(w, [ln], False, 255, 11, cv2.LINE_AA, 3); ed = np.zeros(m.shape, np.uint8); cv2.polylines(ed, [ln], False, 255, 15, cv2.LINE_AA, 3)   # its bit of footpath rides on the isle
-fadex = np.clip((695 * K - np.arange(m.shape[1])) / (45 * K), 0, 1)[None]
-for q, c, o in ((ed, (20, 34, 58), .45), (w, (205, 238, 252), .72)): t = (q / 255. * o * fadex)[..., None]; isle = (isle * (1 - t) + np.array(c) * t).astype(np.uint8)
-save('fx-isle', isle[s], al)
+al = G(fg.astype(F), 1); fade = np.clip((404 * K - 100 - np.arange(fg.shape[0])) / 60, 0, 1)[:, None]; xs = (np.arange(fg.shape[1]) + 640) / K; wf = ((xs > 533) & (xs < 553) | (xs > 648) & (xs < 666))[None]; al = np.where(wf & (np.arange(fg.shape[0])[:, None] > 340 * K - 100), al * fade, al); save('fx-isle', src[s], al)
 hole = np.zeros(m.shape, np.uint8); hole[s] = cv2.dilate(fg, np.ones((13, 13), np.uint8)); sm = cv2.resize(wd[60:700, 580:1190], None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); hs = cv2.resize(hole[60:700, 580:1190], None, fx=.5, fy=.5) > 0
 f = cv2.resize(cv2.inpaint(sm, hs.astype(np.uint8), 5, cv2.INPAINT_TELEA), (610, 640), interpolation=cv2.INTER_CUBIC).astype(F) + rng.normal(0, 4, (640, 610))[..., None]; w = G((hole[60:700, 580:1190] > 0).astype(F), 1.5)[..., None]; wd[60:700, 580:1190] = (wd[60:700, 580:1190] * (1 - w) + f * w).clip(0, 255)
 # ---- cloud around it, and the spray where its water lands

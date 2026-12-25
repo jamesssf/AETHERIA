@@ -39,7 +39,7 @@ const PALETTES = {
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
 const WORLD_SPOTS = { greenreach: [222, 499], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
-const LABEL_SIDE = { greenreach: ['', '', '', 'l'], stormspire: ['', '', '', 'r', 'l', 'r'] };   // names that sit beside their stop instead of under it, to keep the path clear
+const LABEL_SIDE = { greenreach: ['', '', '', 'l'], tidewild: ['', '', '', '', '', '', '', '', ''], stormspire: ['', '', '', 'r', 'l', 'r'] };   // names that sit beside their stop instead of under it, to keep the path clear
 const CARAVAN_SPOT = [104, 766], DREAM_SPOT = [150, 146];
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 696], [1107, 212]],
@@ -175,7 +175,8 @@ async function paintLook(code, L) {
   g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h), p = d.data;
   if (/^(char|rig)-/.test(code)) {
     const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.drawImage(await loadImg(artFile('dye-' + code.replace('char-', ''))), 0, 0, w, h); const md = mg.getImageData(0, 0, w, h).data;
-    dye(d, w, i => md[i] / 255, shopItem('outfit', L.outfit)[3]);
+    const [hh, ss, ll] = shopItem('outfit', L.outfit)[3], two = md.some((v, i) => i % 4 === 1 && v > md[i + 1]);   // a green mark is second cloth: the same dye, a deeper shade
+    if (two) { dye(d, w, i => md[i] / 255 * .94, [hh, ss * .95, ll * .94]); dye(d, w, i => md[i + 1] / 255 * .94, [hh + 8, ss * .62, ll > .7 ? ll * .74 : ll * .58]); } else dye(d, w, i => md[i] / 255, [hh, ss, ll]);
   } else {
     const glow = L.glow && shopItem('glow', L.glow)[3], fin = L.finish && shopItem('finish', L.finish)[3], hue = a => glow.h2 === undefined ? glow.h : glow.h + (glow.h2 - glow.h) * a;
     if (fin) dye(d, w, (i, x, y) => Math.abs(x - w / 2) < w * .29 && Math.abs(y - h / 2) < h * .045 ? 1 : 0, fin);
@@ -185,7 +186,7 @@ async function paintLook(code, L) {
       const l = (mx + mn) / 510, q = hslRGB(hue(Math.min(1, Math.abs(y - h / 2) / (h * .2))), glow.s ?? .95, Math.min(.84, .2 + l * .68)); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2];
     }
     g.putImageData(d, 0, 0);
-    if (glow && !L.still) {   // light around the tips and a trail behind them, drawn behind the staff; it turns with the staff
+    if (glow) {   // light around the tips and a trail behind them, drawn behind the staff; it turns with the staff
       g.globalCompositeOperation = 'destination-over'; const R = w * .425, mid = w / 2, span = glow.span || 1.15, r = rng(L.glow), col = (a, al, li = .6) => { const q = hslRGB(hue(a), glow.s ?? .95, li); return `rgba(${q.map(Math.round)},${al})`; };
       for (const end of [0, Math.PI]) {
         for (let k = 0; k < (glow.dust || 0); k++) { const a = r() * span * 1.05, rr = R + (r() - .5) * w * .15, x = mid + Math.cos(end - a) * rr, y = mid + Math.sin(end - a) * rr, z = (1 + r() * 4.5) * (1 - a / span * .5); g.fillStyle = `rgba(255,255,255,${.95 - a / span * .6})`; g.beginPath(); g.moveTo(x, y - z * 2); g.lineTo(x + z * .5, y - z * .5); g.lineTo(x + z * 2, y); g.lineTo(x + z * .5, y + z * .5); g.lineTo(x, y + z * 2); g.lineTo(x - z * .5, y + z * .5); g.lineTo(x - z * 2, y); g.lineTo(x - z * .5, y - z * .5); g.fill(); }
@@ -588,9 +589,8 @@ function footprints(id, lines, size = () => 1) {
   const walkIn = t => { if (!c.isConnected) return; const want = Math.min(steps.length, seen + Math.floor((t - t0) / pace)); while (i < want) print(steps[i++]); if (i < steps.length) requestAnimationFrame(walkIn); }; requestAnimationFrame(walkIn);
 }
 // The bold kind of path: one unbroken line of dots for what lies ahead, footprints for what you've walked, ripples where it crosses water.
-const MARKED = { greenreach: true };
 function markers(id, line, stops, at) {
-  const c = document.createElement('canvas'); c.className = 'trails'; c.width = 1600; c.height = 900; app.querySelector('.frame .artlayer').after(c); const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.className = 'trails marks'; c.width = 1600; c.height = 900; app.querySelector('.frame .artlayer').after(c); const g = c.getContext('2d');
   const area = d => { const m = document.createElement('canvas'); m.width = 400; m.height = 225; const q = m.getContext('2d', { willReadFrequently: true }); q.scale(.25, .25); if (d) d.split('Z').forEach(one => one.trim() && q.fill(new Path2D(one + 'Z'))); const p = q.getImageData(0, 0, 400, 225).data; return (x, y) => p[(Math.min(224, y >> 2) * 400 + Math.min(399, x >> 2)) * 4 + 3] > 99; };
   const wet = area(TRAIL_WATER[id]), behind = area(BEHIND_BIG[id]), path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', smoothPath(line));
   const L = path.getTotalLength(), marks = [], step = L / Math.round(L / 21); let side = 1;
@@ -612,12 +612,7 @@ function markers(id, line, stops, at) {
   if (seen >= done) return; if (calmMotion()) return show(done);
   let i = seen; const t0 = performance.now() + 600, pace = Math.min(170, 5000 / (done - seen)), walkIn = t => { if (!c.isConnected) return; const want = Math.max(i, Math.min(done, seen + Math.floor((t - t0) / pace))); if (want > i) show(i = want); if (i < done) requestAnimationFrame(walkIn); }; requestAnimationFrame(walkIn);
 }
-const BEHIND_BIG = { greenreach: 'M1232 305L1236 262L1262 252L1292 262L1312 284L1308 304L1290 318L1262 322Z' };   // the big tree under the rope bridge: the only thing the path slips behind
-// How far across the world the footprints reach: to the land you're in, or all the way once everything is free.
-function worldWalked(here) {
-  if (!here) return WORLD_TRAIL.runs; const runs = WORLD_TRAIL.runs, last = [0, 7, 9, runs.length - 1][here.ci], goal = WORLD_SPOTS[DATA[here.ci].id];
-  return runs.slice(0, last + 1).map((r, i) => { if (i < last) return r; const k = r.findIndex(p => Math.hypot(p[0] - goal[0], p[1] - goal[1]) < 12); return k > 0 ? r.slice(0, k + 1) : r; });
-}
+const BEHIND_BIG = { stormspire: 'M1205 600L1212 562L1240 535L1262 518L1300 538L1326 556L1322 606Z', greenreach: 'M1232 305L1236 262L1262 252L1292 262L1312 284L1308 304L1290 318L1262 322Z' };   // the one big thing on each map the path slips behind: the tree under the rope bridge, the ridge
 // The line through a land map: the way in, each stop, and the winding stretch between them.
 function mapLine(id, stops, upto = stops.length) {
   const legs = MAP_TRAILS[id] || [], out = [...(legs[0] || [])];
@@ -648,11 +643,11 @@ function hereToken(pos) { return pos ? tokenSVG([pos[0], pos[1] + 14], 0.92, 112
 // The cut-out body and the staff, in the colours being worn. Fills in as the pictures arrive.
 const danceArt = {};
 function danceLook(id, plain) {
-  const L = plain ? {} : looks(), st = S.staff || 'oakheart', kb = `rig-${id}+${L.outfit || ''}`, ks = `staff-${st}+${L.finish || ''}+${L.glow || ''}`;
+  const L = plain ? {} : looks(), st = S.staff || 'oakheart', kb = `rig-${id}+${L.outfit || ''}`, ks = `staff-${st}+${L.finish || ''}`;
   const get = (key, make) => { if (!(key in danceArt)) { danceArt[key] = null; make().then(loadImg).then(im => { danceArt[key] = im; }).catch(() => {}); } return danceArt[key]; };
-  const body = get(kb, () => L.outfit ? paintLook('rig-' + id, L) : Promise.resolve(artFile('rig-' + id))), stick = get(ks, () => L.finish || L.glow ? paintLook('staff-' + st, { finish: L.finish, glow: L.glow, still: true }) : loadArt('staff-' + st, true));
+  const body = get(kb, () => L.outfit ? paintLook('rig-' + id, L) : Promise.resolve(artFile('rig-' + id))), stick = get(ks, () => L.finish ? paintLook('staff-' + st, { finish: L.finish }) : loadArt('staff-' + st, true));
   if (body) danceLook.body = body; if (stick) danceLook.stick = stick;   // while a new colour is being mixed, keep wearing the last one
-  return { id, body: body || (danceLook.id === id && !plain ? danceLook.body : null), stick: stick || (plain ? null : danceLook.stick), _: danceLook.id = id };
+  return { id, staff: st, fire: L.glow ? shopItem('glow', L.glow)[3] : null, body: body || (danceLook.id === id && !plain ? danceLook.body : null), stick: stick || (plain ? null : danceLook.stick), _: danceLook.id = id };
 }
 function dressToken() {
   const box = $('#tokbox');
@@ -692,7 +687,7 @@ function renderWorld() {
         <image href="${artFile('boss-aurex')}" x="${dx - 74}" y="${dy - 74}" width="148" height="148" mask="url(#dreammask)"/></g>${selSVG(dx, dy, 60)}
         <text class="spot-label" x="${dx}" y="${dy + 100}" text-anchor="middle" font-size="24">Dream</text><text class="spot-sub" x="${dx}" y="${dy + 124}" text-anchor="middle" font-size="18">Practice any move</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); paintTrails('world', WORLD_TRAIL.runs.map((line, i) => ({ line, wet: WORLD_TRAIL.wet[i], width: () => 13 })), WORLD_TRAIL.dots); footprints('world', worldWalked(here)); stirMap('world');
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); markers('world', mapLine('world', pts), pts, here ? here.ci : pts.length); stirMap('world');
   wireTopbar(app, null);
   app.querySelector('[data-act=shop]').onclick = () => go('shop'); app.querySelector('[data-act=dream]').onclick = () => go('dream');
   app.querySelectorAll('.spot').forEach(g => {
@@ -723,7 +718,7 @@ function renderContinent() {
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); if (MARKED[c.id]) markers(c.id, mapLine(c.id, pts), pts, !continentUnlocked(ci) ? -1 : here && here.ci === ci ? here.bi : pts.length); else { paintTrails(c.id, [{ line: mapLine(c.id, pts), dim: true }, { line: mapLine(c.id, pts, freedUpTo) }]); footprints(c.id, continentUnlocked(ci) ? [mapLine(c.id, pts, here && here.ci === ci ? here.bi + 1 : pts.length)] : []); } stirMap(c.id);
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); markers(c.id, mapLine(c.id, pts), pts, !continentUnlocked(ci) ? -1 : here && here.ci === ci ? here.bi : pts.length); stirMap(c.id);
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {

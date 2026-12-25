@@ -66,7 +66,7 @@ python3 -m http.server 8000
 ```
 
 ### Paths, maps and the cyclone
-- `tools/trace_trails.py` writes `js/trails.js`: the footpath through every painting and the winding routes on the land maps.
+- `tools/trace_trails.py` writes `js/trails.js`: the footpath through every level, and the route on the world and land maps (drawn as dots ahead, boot prints behind, ripples over water).
 - `tools/animate_maps.py` makes the world and land map moving parts (floating isle, clouds, windmills, whirls) from `art-src/`.
 - `tools/render_cyclone.py` renders the turning funnel, cloud ring and prayer flags.
 
