@@ -31,6 +31,24 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # GitHub sometimes can't see the upload yet and fails, so give it a moment and try again if needed.
+      - name: Let the upload settle
+        run: sleep 10
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before trying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - name: Second try
+        id: second
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before the last try
+        if: steps.second.outcome == 'failure'
+        run: sleep 60
+      - name: Last try
+        if: steps.second.outcome == 'failure'
         uses: actions/deploy-pages@v4
