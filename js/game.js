@@ -950,7 +950,10 @@ function wireVideo(root) {
   root.querySelectorAll('iframe.yt').forEach(f => f.addEventListener('load', () => setTimeout(apply, 600)));
   clearInterval(rateTimer);
   // The loop restarts the player, which resets its speed, so keep re-applying it.
-  rateTimer = setInterval(() => { if (!root.isConnected) return clearInterval(rateTimer); if (S.rate !== 1) apply(); }, 1500);
+  rateTimer = setInterval(() => {
+    if (!root.isConnected) return clearInterval(rateTimer); if (S.rate !== 1) return apply();
+    root.querySelectorAll('iframe.yt').forEach(f => { if (!reels.has(f.contentWindow)) try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*'); } catch (e) { /* not ready */ } });   // ask each player to report where it is
+  }, 1000);
   vidPaused = false;
   const pb = root.querySelector('[data-v=pause]'); if (pb) pb.onclick = () => togglePause(root);
   const mb = root.querySelector('[data-v=mirror]');
@@ -966,8 +969,19 @@ function togglePause(root) { ytCmd(root, vidPaused ? 'playVideo' : 'pauseVideo')
 // Keep the button right when the video is paused by clicking on it directly.
 addEventListener('message', e => {
   if (!/youtube(-nocookie)?\.com$/.test(e.origin)) return;
-  try { const st = JSON.parse(e.data).info?.playerState; if (st === 1) showPaused(false); else if (st === 2) showPaused(true); } catch (x) { /* not a player message */ }
+  try { const info = JSON.parse(e.data).info; if (!info || typeof info !== 'object') return; const st = info.playerState; if (st === 1) showPaused(false); else if (st === 2) showPaused(true); rewind(e.source, info); } catch (x) { /* not a player message */ }
 });
+// Letting a video run out makes YouTube start its player over, title bar and all. So just before the end, jump back to the beginning instead.
+// (The loop setting in the address stays as a safety net.)
+const reels = new WeakMap(), TAIL = .45;
+function rewind(win, info) {
+  if (!win) return; let v = reels.get(win); if (!v) reels.set(win, v = { rate: 1, st: 1, t: 0, dur: 0, timer: 0, hush: 0 });
+  if (info.duration > 0) v.dur = info.duration; if (info.playbackRate > 0) v.rate = info.playbackRate; if (info.playerState !== undefined) v.st = info.playerState; if (info.currentTime === undefined && info.playerState === undefined && !info.playbackRate) return;
+  if (info.currentTime !== undefined) { v.t = info.currentTime; v.seen = performance.now(); }
+  clearTimeout(v.timer); if (v.st !== 1 || v.dur < 2 || v.seen === undefined || performance.now() < v.hush) return;
+  const at = v.t + (performance.now() - v.seen) / 1000 * v.rate, left = (v.dur - TAIL - at) / v.rate * 1000;
+  v.timer = setTimeout(() => { v.hush = performance.now() + 700; v.t = 0; v.seen = undefined; try { win.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*'); } catch (x) { /* closed */ } }, Math.max(0, left));
+}
 function toggleMirror(root) {
   S.mirror = !S.mirror; save();
   root.querySelectorAll('.video-box').forEach(v => v.classList.toggle('mirror', S.mirror));
