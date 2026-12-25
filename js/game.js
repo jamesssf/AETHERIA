@@ -589,12 +589,11 @@ function renderWorld() {
   });
   const land = here ? here.ci : DATA.length - 1, [vx, vy] = CARAVAN_SPOTS[DATA[land].id];   // the merchant travels to whichever land you're in
   const pts = spots.map(s => [s.x, s.y]);
-  const order = [0, 1, 2, 3].map(i => pts[i]);
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG('world', PALETTES.world))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${behind('world', trailSVG(mapLine('world', order), 'sea', () => 9))}
+      ${WORLD_TRAIL.runs.map(r => trailSVG(r, '', () => 8)).join('')}${WORLD_TRAIL.dots.map(d => d.map(([x, y], i) => `<circle class="footpath" cx="${x}" cy="${y}" r="${3.6 - i * 0.6}" opacity="${1 - i * 0.2}"/>`).join('')).join('')}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
