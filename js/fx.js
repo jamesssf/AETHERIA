@@ -21,7 +21,7 @@ window.FX = (() => {
       parts: [['bolt', 1, '#eaf2ff', [1080, 70, 1560, 190]], ['snow', 70, '#ffffff', [800, 60, 1600, 350]], ['birds', 5, '#33465a', [250, 380, 1150, 520]], ['birds', 4, '#33465a', [650, 640, 1050, 840]], ['glint', 46, '#ffffff', [650, 410, 960, 860]], ['glint', 16, '#ffffff', [320, 400, 660, 480]], ['glint', 10, '#ffffff', [150, 545, 330, 600]], ['pollen', 10, '#fffbe0', [0, 500, 620, 820]]] },
     'map-greenreach': { sprites: [[198.4, 564.8, 55], [450, 589, 46], [560, 649, 52], [328, 710, 70]].map(([x, y, r]) => mill(x * 1.5, y * 1.5, r * 1.5)),
       drift: [cloud('fx-tc1', 370, 190, -150, 1100, 20, 84, 0.3, 0.8), cloud('fx-tc2', 283, 140, 900, 2200, 60, 76, 0.65, 0.8), cloud('fx-tc3', 560, 170, 1300, 2300, 30, 92, 0.1, 0.6)],
-      falls: [[362, 192, 428, 318, 8], [521, 184, 548, 306, 5], [500, 368, 548, 392, 3]], parts: [['birds', 6, '#3a4a3c', [0, 70, 1600, 240]], ['pollen', 24, '#fffbe0', [0, 420, 1600, 900]], ['leaves', 9, '#a8cf62', [980, 120, 1500, 480]], ['glint', 18, '#ffffff', [930, 630, 1290, 750]], ['glint', 12, '#ffffff', [0, 460, 280, 540]], ['glint', 10, '#ffffff', [1440, 440, 1600, 520]]] },
+      falls: [[362, 192, 428, 318, 8], [521, 184, 548, 306, 5], [503, 373, 541, 394, 3]], parts: [['birds', 6, '#3a4a3c', [0, 70, 1600, 240]], ['pollen', 24, '#fffbe0', [0, 420, 1600, 900]], ['leaves', 9, '#a8cf62', [980, 120, 1500, 480]], ['glint', 18, '#ffffff', [930, 630, 1290, 750]], ['glint', 12, '#ffffff', [0, 460, 280, 540]], ['glint', 10, '#ffffff', [1440, 440, 1600, 520]]] },
     'map-tidewild': { sprites: [{ art: 'fx-mapwhirl', x: 689, y: 213, r: 116, squash: 48 / 116, secs: 16, off: 0 }], beam: [157, 347, 0.3],
       drift: [cloud('fx-tc3', 560, 170, 300, 1700, 40, 90, 0.3, 0.45), cloud('fx-wc2', 420, 200, 1200, 2300, 900, 80, 0.7, 0.55), wave('fx-tw1', 230, 70, 30, 520, 90, 540, 8, 0), wave('fx-tw2', 240, 46, 330, 830, 390, 850, 9, 0.4), wave('fx-tw3', 220, 52, 1980, 760, 1900, 780, 8, 0.7), wave('fx-tw1', 240, 64, 850, 1140, 930, 1160, 9, 0.2), wave('fx-tw2', 240, 44, 1950, 1130, 2030, 1150, 9.5, 0.6), wave('fx-tw3', 240, 50, 500, 170, 560, 185, 8.5, 0.85)],
       parts: [['birds', 7, '#28424a', [0, 90, 1600, 480]], ['glint', 26, '#ffffff', [0, 80, 640, 200]], ['glint', 22, '#ffffff', [600, 700, 1000, 880]], ['glint', 20, '#ffffff', [1330, 440, 1600, 860]], ['glint', 10, '#ffffff', [0, 520, 190, 680]], ['leaves', 9, '#a8cf62', [1050, 90, 1600, 360]]] },
@@ -149,11 +149,12 @@ window.FX = (() => {
       if (def.beam && shown > 0.05) beam(g, def.beam, clock, shown);
       g.lineCap = 'round'; g.strokeStyle = '#fff';
       for (const d of drops) {   // falling water: soft streaks that speed up as they drop
-        const [x0, y0, x1, y1] = d.f, w = (x1 - x0) * 0.55, len = 26 * d.s;
-        d.v += dt * mv * (0.35 + d.v * 0.9) * d.s * 300 / (y1 - y0) * 1.4; if (d.v > 1) { d.v = 0; d.u = R(); }
+        const [x0, y0, x1, y1] = d.f, h = y1 - y0, w = (x1 - x0) * 0.55, len = Math.min(26, h * 0.34) * d.s;
+        d.v += dt * mv * (0.35 + d.v * 0.9) * d.s * Math.min(420 / h, 1.15);   // small falls take their time too
+        if (d.v > 1) { d.v = 0; d.u = R(); }
         const x = x0 + d.u * w + d.v * (x1 - x0 - w), y = y0 + d.v * (y1 - y0);
-        g.globalAlpha = 0.5 * Math.sin(Math.PI * Math.min(1, d.v + 0.08)) * (0.25 + 0.75 * shown); g.lineWidth = 2.6 * d.s;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (x1 - x0 - w) / (y1 - y0) * len, y + len); g.stroke();
+        g.globalAlpha = 0.5 * Math.sin(Math.PI * Math.min(1, d.v + 0.08)) * (0.25 + 0.75 * shown); g.lineWidth = Math.min(2.6, 0.9 + h * 0.05) * d.s;
+        const run = Math.min(len, y1 - y); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (x1 - x0 - w) / h * run, y + run); g.stroke();   // never past the foot of the fall
       }
       for (const [p, col] of ps) draw(g, p, col, dt * mv, clock, shown);
       g.globalAlpha = 1;
