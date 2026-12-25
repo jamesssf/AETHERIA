@@ -447,3 +447,4 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 .warden { pointer-events: none; }
 .warden:not(.free) image { animation: frost 4.5s ease-in-out infinite alternate; }
 @keyframes frost { from { opacity: .84; } to { opacity: 1; } }
+.trails { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

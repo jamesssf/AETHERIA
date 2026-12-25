@@ -47,7 +47,7 @@ const ASSET_FILES = {
 "fx-fish9": "webp?b546e6b9",
 "fx-flags": "webp?136f1d28",
 "fx-funnel": "webp?c3dcf59d",
-"fx-isle": "webp?f03a4616",
+"fx-isle": "webp?2a5ddb32",
 "fx-kite1": "webp?086cdd9e",
 "fx-kite10": "webp?3f51441c",
 "fx-kite11": "webp?669ca4b9",

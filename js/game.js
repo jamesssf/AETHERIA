@@ -526,25 +526,40 @@ function glowSVG(x, y, r, color) {
   const id = 'g' + color.slice(1);
   return `<defs><radialGradient id="${id}"><stop offset=".45" stop-color="${color}" stop-opacity=".75"/><stop offset=".7" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs><circle class="nodeglow" cx="${x}" cy="${y}" r="${r * 1.75}" fill="url(#${id})"/>`;
 }
-// A worn footpath: one tapered shape that follows the traced points and narrows as it climbs into the distance.
-function trailSVG(line, cls = '', width = () => 10) {
-  if (line.length < 2) return '';
+// A worn footpath: one shape that follows the traced points, narrows as it climbs into the distance and thins out at both ends.
+function trailShape(line, width) {
   const pts = [];
   for (let i = 0; i < line.length - 1; i++) {
     const p0 = line[i - 1] || line[i], p1 = line[i], p2 = line[i + 1], p3 = line[i + 2] || p2, n = Math.max(1, Math.round(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 7));
-    for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, h = [0, 1].map(c => { const m1 = (p2[c] - p0[c]) * .4, m2 = (p3[c] - p1[c]) * .4, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p1[c] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * p2[c] + (t3 - t2) * m2; }); pts.push(h); }
+    for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; pts.push([0, 1].map(c => (2 * t3 - 3 * t2 + 1) * p1[c] + (t3 - 2 * t2 + t) * (p2[c] - p0[c]) * .4 + (3 * t2 - 2 * t3) * p2[c] + (t3 - t2) * (p3[c] - p1[c]) * .4)); }
   }
-  const L = [], R = [];
+  const L = [], R = [], len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = width(p[1]) / 2 * (1 + 0.12 * Math.sin(i * 0.9) + 0.08 * Math.sin(i * 2.3)), nx = -(b[1] - a[1]) / d * w, ny = (b[0] - a[0]) / d * w;
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, end = Math.min(1, len[i] / 38, (len[len.length - 1] - len[i]) / 38);
+    const w = width(p[1]) / 2 * (0.3 + 0.7 * end) * (1 + 0.12 * Math.sin(i * 0.9) + 0.08 * Math.sin(i * 2.3)), nx = -(b[1] - a[1]) / d * w, ny = (b[0] - a[0]) / d * w;
     L.push(`${(p[0] + nx).toFixed(1)} ${(p[1] + ny).toFixed(1)}`); R.push(`${(p[0] - nx).toFixed(1)} ${(p[1] - ny).toFixed(1)}`);
   });
-  return `<path class="footpath ${cls}" d="M${L.join('L')}L${R.reverse().join('L')}Z"/>`;
+  return `M${L.join('L')}L${R.reverse().join('L')}Z`;
 }
-// Trees, rocks and walls that stand in front hide the stretch of path behind them.
-function behind(id, svg) {
-  const d = TRAIL_HIDE[id]; if (!d) return svg;
-  return `<mask id="trailmask" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><rect width="1600" height="900" fill="#fff"/><path d="${d}" fill="#000"/></mask><g mask="url(#trailmask)">${svg}</g>`;
+function trailSVG(line, cls = '', width = () => 10) { return line.length < 2 ? '' : `<path class="footpath ${cls}" d="${trailShape(line, width)}"/>`; }
+// Paths over a painting are drawn once onto their own still layer. They end softly, melt away over water, and vanish behind whatever stands in front.
+function paintTrails(id, trails, dots = []) {
+  const art = app.querySelector('.frame .artlayer'); if (!art) return;
+  const c = document.createElement('canvas'); c.className = 'trails'; c.width = 1600; c.height = 900; art.after(c);
+  const g = c.getContext('2d');
+  for (const t of trails) {
+    if (t.line.length < 2) continue;
+    const one = document.createElement('canvas'); one.width = 1600; one.height = 900; const o = one.getContext('2d'), shape = new Path2D(trailShape(t.line, t.width || (() => 10)));
+    o.fillStyle = t.dim ? 'rgba(228,234,246,.3)' : 'rgba(255,238,198,.62)'; o.strokeStyle = t.dim ? 'rgba(20,24,32,.32)' : 'rgba(52,32,12,.5)'; o.lineWidth = 2.4; o.lineJoin = 'round'; o.fill(shape); o.stroke(shape);
+    o.globalCompositeOperation = 'destination-out';
+    for (const [x, y] of [t.line[0], t.line[t.line.length - 1]]) { const f = o.createRadialGradient(x, y, 4, x, y, t.fade || 46); f.addColorStop(0, '#000'); f.addColorStop(0.35, 'rgba(0,0,0,.72)'); f.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = f; o.fillRect(x - 60, y - 60, 120, 120); }
+    g.drawImage(one, 0, 0);
+  }
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = g.strokeStyle = '#000';
+  if (TRAIL_WATER[id]) { const w = new Path2D(TRAIL_WATER[id]); g.fill(w); g.lineJoin = 'round'; for (const n of [4, 9, 15, 22, 30]) { g.globalAlpha = 0.3; g.lineWidth = n; g.stroke(w); } g.globalAlpha = 1; }
+  if (TRAIL_HIDE[id]) g.fill(new Path2D(TRAIL_HIDE[id]));
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff2d2';
+  for (const d of dots) d.forEach(([x, y], i) => { g.globalAlpha = 0.62 - i * 0.17; g.beginPath(); g.ellipse(x, y, 4.6 - i * 0.6, 3.2 - i * 0.4, 0, 0, 6.283); g.fill(); });
 }
 // The line through a land map: the way in, each stop, and the winding stretch between them.
 function mapLine(id, stops, upto = stops.length) {
@@ -593,13 +608,12 @@ function renderWorld() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG('world', PALETTES.world))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${WORLD_TRAIL.runs.map(r => trailSVG(r, '', () => 8)).join('')}${WORLD_TRAIL.dots.map(d => d.map(([x, y], i) => `<circle class="footpath" cx="${x}" cy="${y}" r="${5.4 - i * 0.7}" opacity="${1 - i * 0.15}"/>`).join('')).join('')}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
         <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); stirMap('world');
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); paintTrails('world', WORLD_TRAIL.runs.map(line => ({ line, width: () => 8 })), WORLD_TRAIL.dots); stirMap('world');
   wireTopbar(app, null);
   app.querySelector('.caravan').onclick = () => go('shop');
   app.querySelectorAll('.spot').forEach(g => {
@@ -628,10 +642,9 @@ function renderContinent() {
     <div class="bg" id="bg" style="background-image:url('${sceneSVG(c.id, PALETTES[c.id])}')"></div>
     ${topbar({ back: true, title: c.name, sub: `${c.level} · ${st.done} of ${st.total} cleared` })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${behind(c.id, trailSVG(mapLine(c.id, pts), 'dim') + trailSVG(mapLine(c.id, pts, freedUpTo)))}
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); stirMap(c.id);
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); paintTrails(c.id, [{ line: mapLine(c.id, pts), dim: true }, { line: mapLine(c.id, pts, freedUpTo) }]); stirMap(c.id);
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -729,7 +742,7 @@ function renderBiome() {
     ${topbar({ back: true, title: b.name, sub: `${areaLocked ? '&#128274; Locked · exploring · ' : ''}${c.name} · ${doneCount(b)}/${b.nodes.length} moves · ${freed ? 'freed' : bossOpen ? 'boss ready' : 'boss sealed'}`,
       extra: `<div style="width:160px" class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` })}
     <div class="map-wrap">${tall ? '' : frameHTML('bioimg', sceneSVG(b.id, PALETTES[c.id]), filter)}<svg viewBox="${tall ? '0 0 900 1600' : '0 0 1600 900'}" preserveAspectRatio="xMidYMid meet">
-      ${behind(tall ? '' : b.id, trailSVG(trailLine, '', y => 13 * (tall ? 1 : 0.42 + 0.58 * Math.min(1, y / 860))))}
+      ${tall ? trailSVG(trailLine, '', () => 13) : ''}
       ${tall ? '' : wardenSVG(b.id, freed)}${nodesSVG}${bossSVG}
       ${(() => { const at = b.nodes.length || freed ? tokenAt : trailLine[0]; return tokenSVG(at, depth(at[1], tall)); })()}
     </svg></div>${freed && c.biomes[bi + 1] ? `<button class="btn primary nextarea" data-act="nextarea">On to ${esc(c.biomes[bi + 1].name)} &#8594;</button>` : ''}</div>`;
@@ -741,6 +754,7 @@ function renderBiome() {
   // On wide screens the painting sits inside the same frame as the nodes, so they stay on its trail at any window size.
   if (!tall) { $('#bg').classList.add('backdrop'); $('#bg').style.filter = `${filter === 'none' ? '' : filter + ' '}blur(22px) brightness(.6)`; }
   dressToken();
+  if (!tall) paintTrails(b.id, [{ line: trailLine, width: y => 13 * (0.42 + 0.58 * Math.min(1, y / 860)) }]);
   if (!tall) bringToLife(b, { cp, filter, freed, at: tokenAt, trail: trailLine, boss: [bx, by], pts, color: c.color });
   wireTopbar(app, () => (c.biomes.length === 1 ? go('world') : go('continent', { ci })));
   app.querySelectorAll('.node').forEach(g => {
