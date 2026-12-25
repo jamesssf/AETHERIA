@@ -363,7 +363,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* star buttons: room for the highlight, which now stays inside the gap */
 .pfoot .rate { gap: 16px; }
 .pfoot .btn.kbfocus, .pfoot .tab.kbfocus { outline-width: 3px !important; outline-offset: 2px; box-shadow: none !important; }
-.pfoot .vctl { gap: 12px; }
+.pfoot .vctl { gap: 8px; }
 @media (max-width: 1240px) { .modal.player .pfoot { grid-template-columns: 1fr auto; } .pfoot .vctl { grid-column: 1 / -1; grid-row: 2; } }
 
 .pfoot .btn { white-space: nowrap; }

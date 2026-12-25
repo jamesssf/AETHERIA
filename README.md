@@ -73,3 +73,6 @@ python3 -m http.server 8000
 ### The dancing characters
 - `art-src/pose-*.jpg` (arms-out paintings) are cut into a body and two bendable arms by `tools/build_rig.py`, which also fits every move in `motion/` to each character. `js/dance.js` draws them.
 - To add a move: trace a front-on clip to an .npz of pose joints and staff line, run `tools/trace_motion.py` to make a loop in `motion/`, then `tools/build_rig.py`.
+
+### Music
+- `tools/render_flow.py` renders the five upbeat songs; `tools/render_tracks.py` and `tools/render_stillwater.py` the calmer ones and the story music. Settings > Music style picks between them.

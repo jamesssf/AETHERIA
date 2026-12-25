@@ -69,14 +69,25 @@ const Dance = (() => {
     const c = Math.cos(p[18]), s = Math.sin(p[18]), half = L * (.5 - (K.hub - 23) / 800); g.save(); g.setTransform(...mul(base, [c, s, -s, c, p[16], p[17]])); g.beginPath(); g.rect(-half, -L * .036, half * 2, L * .072); g.clip(); g.drawImage(img, -L / 2, -L / 2, L, L); g.restore();
     order.filter(i => now[i].z > 0).forEach(i => { spoke(i); lit(i); });
   }
-  function draw(g, W, H, img, rig, stick, mv, t, kind, fire) {
-    const k = Math.min(H / VIEW.y, W / (VIEW.x * .84)), p = pose(mv, clock(t, mv.secs)), [hx, hy, lean, nod] = p, bw = rig.body[0], ox = VIEW.x / 2 - bw / 2, oy = VIEW.foot - rig.foot; base = [k, 0, 0, k, (W - VIEW.x * k) / 2, H - VIEW.y * k];
+  function draw(g, W, H, img, rig, stick, mv, t, kind, fire, step) {
+    const k = Math.min(H / VIEW.y, W / (VIEW.x * .84)), p = pose(mv, clock(t, mv.secs)), rise = step ? -9 * step.a * Math.abs(Math.sin(step.p)) : 0; if (rise) { p[1] += rise; for (const i of [5, 7, 9, 11, 13, 15, 17]) p[i] += rise; }
+    const [hx, hy, lean, nod] = p, bw = rig.body[0], ox = VIEW.x / 2 - bw / 2, oy = VIEW.foot - rig.foot; base = [k, 0, 0, k, (W - VIEW.x * k) / 2, H - VIEW.y * k];
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); base = mul(base, [1, 0, 0, 1, ox, oy]);
     g.setTransform(...mul(base, [1, 0, 0, 1, bw / 2 + hx * .4, rig.foot + 2])); g.fillStyle = 'rgba(10,14,20,.28)'; g.beginPath(); g.ellipse(0, 0, bw * .36, 13, 0, 0, 6.283); g.fill();
     // the body sways as one piece: feet planted, hips shifting, chest leaning, head following
     const sway = y => y > rig.hip ? (u => [hx * u * u * (3 - 2 * u), hy * u])(Math.max(0, Math.min(1, (rig.foot - y) / (rig.foot - rig.hip)))) : [hx + lean * (rig.hip - y) + (y < rig.neck ? nod * (rig.neck - y) : 0), hy];
-    const cuts = [0, Math.round(rig.neck), Math.round(rig.hip)], legs = 6; for (let i = 1; i <= legs; i++) cuts.push(Math.round(rig.hip + (rig.foot - rig.hip) * i / legs)); cuts.push(rig.body[1]);
-    for (let i = 0; i < cuts.length - 1; i++) { const y0 = cuts[i], y1 = cuts[i + 1], h = y1 - y0; if (h < .5) continue; const [dx0, dy0] = sway(y0), [dx1, dy1] = sway(y1); g.setTransform(...mul(base, [1, 0, (dx1 - dx0) / h, 1 + (dy1 - dy0) / h, dx0, y0 + dy0])); const o = i ? 1 : 0; g.drawImage(img, 0, y0 - o, bw, h + o, 0, -o, bw, h + o); }
+    const ground = rig.foot - rig.hip, slab = (x0, x1, y0, y1, a, b, o) => { const h = y1 - y0; if (h < .5) return; g.setTransform(...mul(base, [1, 0, (b[0] - a[0]) / h, 1 + (b[1] - a[1]) / h, a[0], y0 + a[1]])); g.drawImage(img, x0, y0 - o, x1 - x0, h + o, x0, -o, x1 - x0, h + o); };
+    const neck = Math.round(rig.neck), hip = Math.round(rig.hip), stride = step && step.a > .01 ? step : null, legs = stride ? 12 : 6, down = [hip]; for (let i = 1; i <= legs; i++) down.push(Math.round(rig.hip + ground * i / legs)); down.push(rig.body[1]);
+    if (!stride) for (let i = 0; i < down.length - 1; i++) slab(0, bw, down[i], down[i + 1], sway(down[i]), sway(down[i + 1]), 1);
+    else {   // walking: the wide stance closes up and the legs take turns, knee bending as the foot swings through and flat on the ground as it bears weight
+      const mid = bw / 2, one = side => {
+        const c = Math.sin(stride.p + (side > 0 ? Math.PI : 0)), lift = Math.max(0, c) * stride.a, swing = -Math.cos(stride.p + (side > 0 ? Math.PI : 0)) * stride.dir * stride.a;
+        const leg = y => { const u = Math.max(0, Math.min(1, (y - rig.hip) / ground)), [x0, y0] = sway(y); return [x0 - side * 62 * stride.a * u ** 1.15 - side * lift * 13 * Math.sin(Math.PI * u) + swing * 34 * u ** 1.3, y0 - lift * 74 * u ** 1.6]; };
+        const x0 = side < 0 ? 0 : mid - 3, x1 = side < 0 ? mid + 3 : bw; for (let i = 0; i < down.length - 1; i++) slab(x0, x1, down[i], down[i + 1], leg(down[i]), leg(down[i + 1]), 1);
+      };
+      (Math.sin(stride.p) > 0 ? [1, -1] : [-1, 1]).forEach(one);   // the raised leg is the nearer one
+    }
+    slab(0, bw, neck, hip, sway(neck), sway(hip), 1); slab(0, bw, 0, neck, sway(0), sway(neck), 0);
     const at = q => [q[0] + hx + lean * (rig.hip - q[1]), q[1] + hy], A = [at(rig.sh[0]), [p[4], p[5]], [p[6], p[7]], [p[8], p[9]]], B = [at(rig.sh[1]), [p[10], p[11]], [p[12], p[13]], [p[14], p[15]]];
     arm(g, img, rig, 0, A); arm(g, img, rig, 1, B);
     if (stick) staff(g, stick, mv, t, kind, fire);
@@ -97,7 +108,7 @@ const Dance = (() => {
       if (last && !calm.matches) t += Math.min(.1, (now - last) / 1000); last = now; if (calm.matches && seen === body) return; seen = body;
       if (place) place(canvas);
       const box = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(box.width * d), h = Math.round(box.height * d); if (!w || !h) return; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const mv = RIGS[id].moves['chi-roll']; draw(g, w, h, body, RIGS[id], stick, mv, t, kind, fire);
+      const mv = RIGS[id].moves['chi-roll']; draw(g, w, h, body, RIGS[id], stick, mv, t, kind, fire, canvas.step);
     };
     requestAnimationFrame(step);
   }

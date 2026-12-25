@@ -66,7 +66,7 @@ function tokenSVG([nx, ny], k = 1, gap = 96) {
 const RANKS = [[0, 'Spark'], [400, 'Ember'], [1000, 'Flame'], [1800, 'Essence'], [2400, 'Master']];
 
 /* ---------------- state ---------------- */
-const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false, music: true, musicVol: 0.5,
+const fresh = () => ({ name: '', char: null, staff: null, introSeen: false, done: {}, freed: {}, explore: false, unlockAll: false, started: false, music: true, musicVol: 0.5, mood: 'upbeat',
   stars: {}, last: {}, notes: {}, days: [], combos: 0, mirror: false, rate: 1, cue: true, trainSecs: 60, owned: {}, spent: 0, look: {} });
 let S = load();
 let view = { screen: 'title' };
@@ -428,6 +428,7 @@ function renderTitle() {
   const cont = app.querySelector('[data-act=continue]');
   if (cont) cont.onclick = () => here ? go('biome', here) : go('world');
   FX.canvas(bg, 'title', 1);
+  setTimeout(() => { if (view.screen === 'title' && !modalRoot.innerHTML) Remote.wake(); }, 0);
   app.querySelector('[data-act=new]').onclick = () => {
     if (hasSave && !confirm('Start a new game? Your current progress will be erased.')) return;
     S = fresh(); save(); go('character');
@@ -884,12 +885,15 @@ function burst([x, y], color, k) {
 }
 function walk(trail, a, z) {
   const line = alongTrail(trail, 240, 0), near = p => line.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1];
-  const i0 = near(a), i1 = near(z), tok = app.querySelector('.token'), t0 = performance.now() + 250, ms = Math.min(2600, 700 + Math.abs(i1 - i0) * 18);
+  const i0 = near(a), i1 = near(z), tok = app.querySelector('.token'), cv = app.querySelector('.dancer'), t0 = performance.now() + 250;
+  const gone = [0]; for (let i = Math.min(i0, i1); i < Math.max(i0, i1); i++) gone.push(gone[gone.length - 1] + Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]));
+  const far = gone[gone.length - 1], ms = Math.max(900, Math.min(4200, far / 0.095)); let was = null;
   const step = t => {
     if (!tok.isConnected) return;
-    const k = Math.max(0, Math.min(1, (t - t0) / ms)), e = k * k * (3 - 2 * k), f = i0 + (i1 - i0) * e, q = line[Math.floor(f)], n = line[Math.min(239, Math.ceil(f))], u = f % 1;
-    const hop = k > 0 && k < 1 ? -Math.abs(Math.sin(t / 110)) * 7 : 0;
-    tok.setAttribute('transform', k >= 1 ? '' : `translate(${q[0] + (n[0] - q[0]) * u - z[0]} ${q[1] + (n[1] - q[1]) * u - z[1] + hop})`);
+    const k = Math.max(0, Math.min(1, (t - t0) / ms)), e = k < .12 ? k * k / .24 / .88 : k > .88 ? 1 - (1 - k) ** 2 / .24 / .88 : (k - .06) / .88;   // sets off, keeps an even pace, settles
+    const f = i0 + (i1 - i0) * e, q = line[Math.floor(f)], n = line[Math.min(239, Math.ceil(f))], u = f % 1, x = q[0] + (n[0] - q[0]) * u;
+    tok.setAttribute('transform', k >= 1 ? '' : `translate(${x - z[0]} ${q[1] + (n[1] - q[1]) * u - z[1]})`);
+    if (cv) { const dir = was === null || Math.abs(x - was) < .01 ? (cv.step ? cv.step.dir : 0) : (cv.step ? cv.step.dir : 0) * .85 + Math.sign(x - was) * .15; cv.step = k >= 1 ? null : { p: Math.PI * Math.max(1, Math.round(far / 30)) * e, a: Math.min(1, k / .1, (1 - k) / .1), dir }; was = x; }   // one step every 30 units of ground, ending with both feet down
     if (k < 1) requestAnimationFrame(step);
   };
   tok.setAttribute('transform', `translate(${a[0] - z[0]} ${a[1] - z[1]})`); requestAnimationFrame(step);
@@ -912,11 +916,14 @@ let rateTimer = null;
 function videoHTML(id, title, cls = '') {
   return `<div class="vwrap"><div class="video-box ${cls} ${S.mirror ? 'mirror' : ''}"><iframe class="yt" tabindex="-1" src="${embed(id)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div></div>`;
 }
+const MOOD_NAMES = { calm: 'Calm', groove: 'Groove', upbeat: 'Upbeat', all: 'Mix' };
+const moodLabel = () => `&#9835; ${S.music ? MOOD_NAMES[S.mood ?? 'upbeat'] : 'Music off'}`;
 function vctlHTML(id) {
   return `<div class="vctl">
       ${id ? `<button class="tab" data-v="pause" title="Pause or play (P)">&#10074;&#10074; Pause</button>` : ''}
       <button class="tab ${S.mirror ? 'on' : ''}" data-v="mirror" title="Flip left and right (M)">&#8644; Mirror</button>
       ${RATES.map(r => `<button class="tab ${S.rate === r ? 'on' : ''}" data-rate="${r}" title="Playback speed (S)">${r === 1 ? '1&times;' : r === 0.5 ? '&#189;&times;' : '&#188;&times;'}</button>`).join('')}
+      <button class="tab ${S.music ? 'on' : ''}" data-v="music" title="Music style: press to change" style="min-width:96px">${moodLabel()}</button>
       ${id ? `<a class="ytlink" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener" title="Open on YouTube">YouTube &#8599;</a>` : ''}
     </div>`;
 }
@@ -926,6 +933,12 @@ function ytCmd(root, func, args = []) {
   });
 }
 function wireVideo(root) {
+  const beat = root.querySelector('[data-v=music]');   // one button walks through the moods, then off
+  if (beat) beat.onclick = () => {
+    const ks = ['calm', 'groove', 'upbeat', 'all'], i = ks.indexOf(S.mood ?? 'upbeat');
+    if (!S.music) { S.music = true; S.mood = 'calm'; save(); Music.setMood('calm'); Music.start(); } else if (i === 3) { S.music = false; save(); Music.stop(); } else Music.setMood(ks[i + 1]);
+    beat.innerHTML = moodLabel(); beat.classList.toggle('on', S.music);
+  };
   const apply = () => ytCmd(root, 'setPlaybackRate', [S.rate]);
   root.querySelectorAll('iframe.yt').forEach(f => f.addEventListener('load', () => setTimeout(apply, 600)));
   clearInterval(rateTimer);
@@ -1053,6 +1066,7 @@ function openSettings() {
       <div class="settings-row"><label for="sname">Name</label><input id="sname" type="text" maxlength="24" value="${esc(S.name)}"></div>
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
       <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><button class="btn small" data-act="nextsong">Next song</button><span class="muted">Now playing: <b id="nowplaying">${Music.title || 'nothing yet'}</b></span></div>
+      <div class="settings-row"><label>Music style</label>${[['calm', 'Calm'], ['groove', 'Easy groove'], ['upbeat', 'Upbeat'], ['all', 'Mix of all']].map(([k, t]) => `<button class="tab ${(S.mood ?? 'upbeat') === k ? 'on' : ''}" data-mood="${k}">${t}</button>`).join('')}</div>
       <div class="settings-row"><label>Remote test</label><span class="muted">Press any button on your remote: <b id="lastkey" style="color:var(--gold)">${Remote.lastKey || 'nothing yet'}</b></span></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
@@ -1063,6 +1077,7 @@ function openSettings() {
   const r = m.root;
   r.querySelector('#sname').onchange = e => { S.name = e.target.value.trim(); save(); };
   r.querySelector('#mus').onchange = e => { S.music = e.target.checked; save(); if (S.music) Music.start(); else Music.stop(); };
+  r.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => { r.querySelectorAll('[data-mood]').forEach(x => x.classList.toggle('on', x === b)); Music.setMood(b.dataset.mood); });
   r.querySelector('#musvol').oninput = e => { S.musicVol = +e.target.value; save(); Music.setVolume(); };
   r.querySelector('[data-act=nextsong]').onclick = () => { if (!S.music) { S.music = true; r.querySelector('#mus').checked = true; save(); } if (Music.playing) Music.next(); else Music.start(); };
   r.querySelector('#unlock').onchange = e => { S.explore = e.target.checked; save(); };
@@ -1543,7 +1558,10 @@ function boatSVG() {
 /* ---------------- focus music: seven calm pieces that take turns (made by tools/render_tracks.py) ---------------- */
 const Music = (() => {
   // Finished recordings, a few minutes each, shuffled. Playing a file is far lighter than making sound live, so TV sticks stay smooth.
-  const SONGS = { meadow: 'Meadow Waltz', tide: 'Low Tide', snow: 'First Snow', drift: 'Sky Drift', lantern: 'Lantern Beat', ember: 'Ember Walk', stillwater: 'Still Water' };
+  const SONGS = { snow: 'First Snow', drift: 'Sky Drift', stillwater: 'Still Water', meadow: 'Meadow Waltz', tide: 'Low Tide', lantern: 'Lantern Beat', ember: 'Ember Walk', duskroad: 'Dusk Road', lazytide: 'Lazy River',
+    riverrun: 'River Run', spinfire: 'Spinfire', islehop: 'Isle Hop', windborne: 'Windborne', skylineflow: 'Skyline Flow' };
+  const MOODS = { calm: ['snow', 'drift', 'stillwater', 'meadow'], groove: ['tide', 'lantern', 'ember', 'duskroad', 'lazytide'], upbeat: ['riverrun', 'spinfire', 'islehop', 'windborne', 'skylineflow'] };   // anything else plays them all
+  const picks = () => MOODS[S.mood ?? 'upbeat'] || Object.keys(SONGS);
   const el = new Audio(); el.preload = 'auto';
   let queue = [], song = null;
   const SCENES = { title: 'Rotara Turns', prologue: 'The Stillness', voyage: 'Setting Out', awakening: 'Aurex Wakes', caravan: 'The Caravan' };   // the title theme loops; the prologue is scored to the story slides
@@ -1551,7 +1569,7 @@ const Music = (() => {
   function load() {
     if (scene) { song = scene; el.src = `audio/${scene}.mp3`; return; }
     // go through every song once before any repeats
-    if (!queue.length) { queue = Object.keys(SONGS); for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; } if (queue[0] === song) queue.push(queue.shift()); }
+    if (!queue.length) { queue = picks().slice(); for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; } if (queue[0] === song) queue.push(queue.shift()); }
     song = queue.shift(); el.src = `audio/${song}.mp3`;
     const n = document.getElementById('nowplaying'); if (n) n.textContent = SONGS[song];
   }
@@ -1568,12 +1586,13 @@ const Music = (() => {
   // Swap to the music that belongs to this screen, fading between them.
   function setScene(s) { if (s === scene) return; scene = s; if (playing) next(); else song = null; }
   function seek(t) { if (!playing || scene !== 'prologue' || song !== 'prologue') return; ramp(0, 180, () => { try { el.currentTime = t; } catch (e) { /* not loaded yet */ } if (el.paused) el.play().catch(() => {}); ramp(level(), 350); }); }
+  function setMood(m) { S.mood = m; save(); queue = []; if (!scene && !picks().includes(song)) { song = null; next(); } }
   function next() { if (!playing) return load(); ramp(0, 500, () => { load(); el.play().then(() => ramp(level(), 800)).catch(() => {}); }); }
   function start() { if (playing) return; playing = true; if (!song) load(); el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
   function stop() { if (!playing) return; playing = false; ramp(0, 600, () => el.pause()); }
   function setVolume() { if (playing) { clearInterval(fade); el.volume = level(); } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) el.pause(); else if (playing) el.play().catch(() => {}); });
-  return { start, stop, setVolume, next, seek, setScene, get title() { return SONGS[song] || SCENES[song] || ''; }, get playing() { return playing; } };
+  return { start, stop, setVolume, setMood, next, seek, setScene, get title() { return SONGS[song] || SCENES[song] || ''; }, get playing() { return playing; } };
 })();
 // Browsers only allow sound after a click or key press, so start on the first one.
 // The TV app allows it right away, so also try by itself, and keep listening until it really plays.
@@ -1679,7 +1698,9 @@ const Remote = (() => {
     history.pushState({ g: 1 }, '');
     addEventListener('popstate', () => { history.pushState({ g: 1 }, ''); back(); });
   } catch (e) { /* not available */ }
-  return { focus, get on() { return on; }, get lastKey() { return lastKey; } };
+  // The game opens with the highlight already showing, so the first press of OK does something. A click or touch hides it again.
+  function wake() { on = true; document.documentElement.classList.add('kb'); focus(defaultTarget()); }
+  return { wake, focus, get on() { return on; }, get lastKey() { return lastKey; } };
 })();
 
 let lastPortrait = portrait();
