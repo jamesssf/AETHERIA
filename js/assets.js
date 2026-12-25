@@ -126,5 +126,6 @@ const ASSET_FILES = {
 "travel-2-leave": "jpg?c351748c",
 "travel-3-arrive": "jpg?03eb29ef",
 "travel-3-leave": "jpg?52f96ff3",
+"travel-boat-front": "png?2159aafd",
 "travel-boat": "png?ab58b4d6"
 };

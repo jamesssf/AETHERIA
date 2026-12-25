@@ -322,8 +322,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .arr .spinimg { animation: spin 3.4s linear infinite; }
 .arr.boat { left: 31%; top: 20%; width: 34%; aspect-ratio: 170 / 130; animation: sailin 6s cubic-bezier(.2,.7,.3,1) both; }
 .arr.boat .rock { inset: 0; animation: rock 4.6s ease-in-out infinite; transform-origin: 50% 90%; }
-.arr.boat .hull { inset: 0; width: 100%; height: 100%; }
-.arr.boat #achar { left: 19%; top: 33%; height: 56%; } .arr.boat #astaff { left: 15%; top: 38%; width: 36%; }
+.arr.boat .hull { position: absolute; inset: 0; width: 100%; height: 100%; }
 @keyframes sailin { from { transform: translateX(-130%); } }
 @keyframes rock { 0%, 100% { transform: rotate(-1.6deg) translateY(0); } 50% { transform: rotate(1.6deg) translateY(1.6%); } }
 .arr.walk { left: 2%; top: 45%; width: 18%; height: 40%; animation: walkin 3.4s ease-out both; }
@@ -468,3 +467,8 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 
 /* SoundCloud's player works out of sight; the song's name is shown in the game */
 .scplayer { position: fixed; left: -400px; bottom: 0; width: 320px; height: 120px; border: 0; opacity: .01; pointer-events: none; }
+
+/* the dark a Warden breaks out of, and the painting that comes up behind him afterwards */
+.journey.dusk { background: radial-gradient(circle at 50% 45%, #26304a 0%, #121828 55%, #090c15 100%); }
+.journey.dusk.screen { animation: none; }
+.journey .bg.reveal { animation: fadein 2.6s ease .25s both; }

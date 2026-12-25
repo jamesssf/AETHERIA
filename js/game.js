@@ -1368,14 +1368,14 @@ function renderJourney() {
   const finish = () => to.biomes.length === 1 ? go('biome', { ci: j + 1, bi: 0 }) : go('continent', { ci: j + 1 });
   const skip = `<div class="intro-controls"><button class="btn small" data-act="skip">Skip</button></div>`;
   if (stage === -1) {
-    app.innerHTML = `<div class="screen journey"><div class="bg" id="bg"></div>${skip}<div class="shatter"></div><button class="btn primary slidenext" data-act="nextslide">Next &#8594;</button></div>`;
+    app.innerHTML = `<div class="screen journey dusk">${skip}<div class="shatter"></div><button class="btn primary slidenext" data-act="nextslide">Next &#8594;</button></div>`;
     app.querySelector('[data-act=nextslide]').onclick = next;
-    applyArt($('#bg'), jr.leave);
+    loadArt(jr.leave);   // the painting already shows the Warden free, so it only fades in once the ice has burst
     loadArt(jr.warden, true).then(u => { const h = app.querySelector('.shatter'); if (h) u ? shatter(h, u, next) : next(); });
   } else if (stage === 0) {
     const text = jr.say(journeyStats(j));
-    app.innerHTML = `<div class="screen journey">
-      <div class="bg" id="bg" style="background-image:url('${sceneSVG('leave' + j, PALETTES[from.id])}')"></div>${skip}
+    app.innerHTML = `<div class="screen journey dusk">
+      <div class="bg reveal" id="bg" style="background-image:url('${sceneSVG('leave' + j, PALETTES[from.id])}')"></div>${skip}
       <div class="speaker"><img id="wardenart" src="${charSVG({ color: jr.color })}" alt=""></div>
       <div class="speech"><div class="kicker">${esc(jr.name)}, freed</div><p id="say"></p>
         <button class="btn primary" data-act="next">Continue &#8594;</button></div></div>`;
@@ -1406,17 +1406,15 @@ function renderJourney() {
         <g id="rider">
           ${jr.ride === 'wind' ? `<ellipse class="windcol" cx="0" cy="10" rx="46" ry="78" fill="url(#wg)"/>` : ''}
           ${jr.ride === 'walk' ? `<circle cx="34" cy="-56" r="34" fill="url(#lg)"/>` : ''}
-          <image id="jchar" href="${charSVG(ch)}" x="${jr.ride === 'boat' ? -68 : -26}" y="${jr.ride === 'boat' ? -100 : -110}" width="${jr.ride === 'boat' ? 44 : 52}" height="${jr.ride === 'boat' ? 100 : 118}" preserveAspectRatio="xMidYMax meet"/>
-          ${jr.ride === 'boat' ? `<image id="boatimg" href="${boatSVG()}" x="-85" y="-100" width="170" height="130"/>` : ''}
-          <image id="jstaff" class="spin-staff" href="${staffSVG(st)}" x="${jr.ride === 'boat' ? -52 : -2}" y="${jr.ride === 'boat' ? -88 : -100}" width="56" height="56"/>
+          ${jr.ride === 'boat' ? boatArt('jchar', 'x="-85" y="-100" width="170" height="130"') : `<image id="jchar" href="${charSVG(ch)}" x="-26" y="-110" width="52" height="118" preserveAspectRatio="xMidYMax meet"/>
+          <image id="jstaff" class="spin-staff" href="${staffSVG(st)}" x="-2" y="-100" width="56" height="56"/>`}
         </g>
         <defs><radialGradient id="lg"><stop offset="0" stop-color="#7ff5e4" stop-opacity=".9"/><stop offset="1" stop-color="#7ff5e4" stop-opacity="0"/></radialGradient>
           <radialGradient id="wg"><stop offset="0" stop-color="#fff6d6" stop-opacity=".85"/><stop offset="1" stop-color="#c58af0" stop-opacity="0"/></radialGradient></defs>
       </svg></div>
       <div class="caption top">${esc(jr.sail)}</div><button class="btn primary slidenext" data-act="nextslide">Next &#8594;</button></div>`;
     applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world', { attr: 'href' });
-    applyArt($('#jchar'), 'char-' + ch.id, { key: true, attr: 'href' }); applyArt($('#jstaff'), 'staff-' + st.id, { key: true, attr: 'href' });
-    if (jr.ride === 'boat') applyArt($('#boatimg'), 'travel-boat', { key: true, attr: 'href' });
+    applyArt($('#jchar'), 'char-' + ch.id, { key: true, attr: 'href' }); if ($('#jstaff')) applyArt($('#jstaff'), 'staff-' + st.id, { key: true, attr: 'href' });
     const svg = $('#jsvg'), route = $('#jroute'), done = $('#jdone'), rider = $('#rider'), L = route.getTotalLength();
     done.style.strokeDasharray = `${L}`; done.style.strokeDashoffset = `${L}`;
     const T0 = performance.now(), ZOOM = 1400, RIDE = 6500;
@@ -1442,15 +1440,20 @@ function renderJourney() {
       <div class="caption">${esc(jr.welcome)}</div>
       <div class="journey-go"><button class="btn primary" data-act="next">Enter ${esc(to.name)} &#8594;</button></div></div>`;
     applyArt($('#bg'), jr.arrive); FX.canvas(app.querySelector('.bg'), jr.arrive, 1);
-    applyArt($('#achar'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'src' }); applyArt($('#astaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'src' });
+    applyArt($('#achar'), 'char-' + (S.char || 'ranger'), { key: true, attr: jr.ride === 'boat' ? 'href' : 'src' }); if ($('#astaff')) applyArt($('#astaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'src' });
     app.querySelector('[data-act=next]').onclick = finish;
   }
   const sk = app.querySelector('[data-act=skip]'); if (sk) sk.onclick = e => { e.stopPropagation(); finish(); };
 }
+// The boat with the player sitting in it, staff stowed: the whole boat, then the character from the waist up, then the near side of the hull over them.
+function boatArt(id, box) {
+  return `<svg ${box} viewBox="0 0 700 534"><image href="${artFile('travel-boat')}" width="700" height="534"/>
+    <svg x="40" y="240" width="300" height="222" viewBox="0 0 300 222"><image id="${id}" width="300" height="380" preserveAspectRatio="xMidYMin meet"/></svg><image href="${artFile('travel-boat-front')}" width="700" height="534"/></svg>`;
+}
 // The player's own character and staff, placed in the arrival painting.
 function arrivalHTML(ride) {
   const who = `<img id="achar" alt=""><img id="astaff" class="spinimg" alt="">`;
-  if (ride === 'boat') return `<div class="arr boat"><div class="rock">${who}<img class="hull" src="${artFile('travel-boat')}" alt=""></div></div>`;
+  if (ride === 'boat') return `<div class="arr boat"><div class="rock">${boatArt('achar', 'class="hull"')}</div></div>`;
   if (ride === 'walk') return `<div class="arr walk"><i class="lamp"></i>${who}</div>`;
   return `<div class="arr wind"><i class="column"></i>${who}</div>`;
 }
@@ -1576,11 +1579,6 @@ function renderWake() {
       <button class="btn primary" data-act="ok">Claim the staff</button></div></div>`;
   applyArt($('#bg0'), 'bio-aurex-summit-awake'); applyArt($('#bg'), 'bio-aurex-summit'); applyArt($('#bg2'), 'bio-aurex-summit-awake'); FX.canvas(app.querySelector('.wakelight'), 'wake', 1);
   app.querySelector('[data-act=ok]').onclick = () => { S.staff = 'aurex'; save(); go('staff'); };
-}
-function boatSVG() {
-  return svgURI(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 107"><path d="M10 60 L180 60 L160 95 L30 95 Z" fill="#7a5230" stroke="#3a2614" stroke-width="3"/>
-    <path d="M95 8 L95 60" stroke="#3a2614" stroke-width="4"/><path d="M98 12 Q150 34 100 56 Z" fill="#f3e9d2" stroke="#b9a988" stroke-width="2"/>
-    <path d="M180 60 q12 -14 2 -26 q-8 8 -10 20" fill="#7a5230" stroke="#3a2614" stroke-width="2"/></svg>`);
 }
 
 /* ---------------- SoundCloud: a public profile or playlist, played by SoundCloud's own player and steered from here ---------------- */
