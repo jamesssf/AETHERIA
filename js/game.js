@@ -163,10 +163,9 @@ function dye(d, w, where, [h, s, l]) {
   let sum = 0, n = 0; const ks = new Float32Array(p.length / 4);
   for (let j = 0; j < ks.length; j++) { const i = j * 4; if (p[i + 3] < 8) continue; const k = where(i, j % w, (j / w) | 0); if (k > 0) { ks[j] = k; sum += L(i) * k; n += k; } }
   const mean = sum / (n || 1), up = Math.min(1.25, Math.max(.55, l / (mean || 1)));
-  for (let j = 0; j < ks.length; j++) if (ks[j]) {
-    const i = j * 4, v = L(i), nl = Math.min(.97, Math.max(.02, l + (v - mean) * (l > .7 ? .75 : up))) * Math.min(1, v / (mean * .35)), c = hslRGB(h, s * (nl > .85 ? .6 : 1), nl), k = ks[j];
-    for (let q = 0; q < 3; q++) p[i + q] += (c[q] - p[i + q]) * k;
-  }
+  const mix = new Float32Array(511 * 3);   // every shade worked out once, then looked up
+  for (let q = 0; q <= 510; q++) { const v = q / 510, nl = Math.min(.97, Math.max(.02, l + (v - mean) * (l > .7 ? .75 : up))) * Math.min(1, v / (mean * .35)); mix.set(hslRGB(h, s * (nl > .85 ? .6 : 1), nl), q * 3); }
+  for (let j = 0; j < ks.length; j++) { const k = ks[j]; if (!k) continue; const i = j * 4, a = p[i], b = p[i + 1], c = p[i + 2], q = (Math.max(a, b, c) + Math.min(a, b, c)) * 3; p[i] = a + (mix[q] - a) * k; p[i + 1] = b + (mix[q + 1] - b) * k; p[i + 2] = c + (mix[q + 2] - c) * k; }
 }
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const lookKey = (code, L = looks()) => /^char-/.test(code) ? (L.outfit ? code + '+' + L.outfit : '') : /^staff-/.test(code) ? (L.finish || L.glow ? `${code}+${L.finish || ''}+${L.glow || ''}` : '') : '';
@@ -175,7 +174,7 @@ async function paintLook(code, L) {
   g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h), p = d.data;
   if (/^(char|rig)-/.test(code)) {
     const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.drawImage(await loadImg(artFile('dye-' + code.replace('char-', ''))), 0, 0, w, h); const md = mg.getImageData(0, 0, w, h).data;
-    const [hh, ss, ll] = shopItem('outfit', L.outfit)[3], two = md.some((v, i) => i % 4 === 1 && v > md[i + 1]);   // a green mark is second cloth: the same dye, a deeper shade
+    const [hh, ss, ll] = shopItem('outfit', L.outfit)[3], two = (() => { for (let i = 0; i < md.length; i += 4) if (md[i + 1] > md[i + 2]) return true; return false; })();   // a green mark is second cloth: the same dye, a deeper shade
     if (two) { dye(d, w, i => md[i] / 255 * .94, [hh, ss * .95, ll * .94]); dye(d, w, i => md[i + 1] / 255 * .94, [hh + 8, ss * .62, ll > .7 ? ll * .74 : ll * .58]); } else dye(d, w, i => md[i] / 255, [hh, ss, ll]);
   } else {
     const glow = L.glow && shopItem('glow', L.glow)[3], fin = L.finish && shopItem('finish', L.finish)[3], hue = a => glow.h2 === undefined ? glow.h : glow.h + (glow.h2 - glow.h) * a;
@@ -203,6 +202,7 @@ async function paintLook(code, L) {
     return new Promise(ok => c.toBlob(b => ok(URL.createObjectURL(b))));
   }
   g.putImageData(d, 0, 0);
+  if (L.raw && window.createImageBitmap) return createImageBitmap(c);   // straight to the screen, no packing into a file first
   return new Promise(ok => c.toBlob(b => ok(URL.createObjectURL(b))));
 }
 function loadLook(code) {
@@ -358,7 +358,7 @@ const fadingMoves = () => MOVES.filter(x => !x.boss && fadeLevel(x.key) > 0);
 const combosUnlocked = () => S.unlockAll || !!S.freed.bridgewood;
 
 /* ---------------- navigation ---------------- */
-function go(screen, extra = {}) { tryOn = null; stopTraining(); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
+function go(screen, extra = {}) { if (view.screen === 'shop' && screen !== 'shop') setTimeout(danceTidy, 0); tryOn = null; stopTraining(); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
 function render() {
   const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, dream: renderDream, journey: renderJourney, wake: renderWake, shop: renderShop }[view.screen];
   const key = [view.screen, view.ci, view.bi, view.i, view.j, view.stage].join('/');
@@ -450,7 +450,7 @@ function renderCharacter() {
       <button class="btn primary" data-act="next">Choose your staff &#8594;</button>
     </div></div>`;
   app.querySelectorAll('[data-char]').forEach(img => applyArt(img, 'char-' + img.dataset.char, { key: true, attr: 'src' }));
-  app.querySelectorAll('[data-dance]').forEach(cv => Dance.mount(cv, () => danceLook(cv.dataset.dance, true)));
+  app.querySelectorAll('[data-dance]').forEach(cv => Dance.mount(cv, () => Object.assign(danceLook(cv.dataset.dance, true), { still: (app.querySelector('.card.kbfocus') || app.querySelector('.card:hover') || app.querySelector('.card.selected')) !== cv.closest('.card') })));   // only the one you're looking at dances
   let sel = pick;
   app.querySelectorAll('.card').forEach(card => card.onclick = () => {
     sel = card.dataset.id; app.querySelectorAll('.card').forEach(c => c.classList.toggle('selected', c === card));
@@ -643,10 +643,17 @@ function stirMap(id) { const f = app.querySelector('.frame'); FX.sprites(f, 'map
 function hereToken(pos) { return pos ? tokenSVG([pos[0], pos[1] + 14], 0.92, 112) : ''; }
 // The cut-out body and the staff, in the colours being worn. Fills in as the pictures arrive.
 const danceArt = {};
+const danceGet = (key, make) => { if (!(key in danceArt)) { danceArt[key] = null; make().then(u => typeof u === 'string' ? loadImg(u) : u).then(im => { danceArt[key] = im; }).catch(() => {}); } return danceArt[key]; };
+const danceBody = (id, outfit) => danceGet(`rig-${id}+${outfit || ''}`, () => outfit ? paintLook('rig-' + id, { outfit, raw: true }) : Promise.resolve(artFile('rig-' + id)));
+const danceStick = (st, finish) => danceGet(`staff-${st}+${finish || ''}`, () => finish ? paintLook('staff-' + st, { finish, raw: true }) : loadArt('staff-' + st, true));
+// At the caravan, mix every colour in the background, the open tab first, so each one is ready before it is tried on.
+function mixAhead(tab) {
+  const id = S.char || 'ranger', st = S.staff || 'oakheart', bodies = SHOP.outfit.items.map(x => () => danceBody(id, x[0])), sticks = SHOP.finish.items.map(x => () => danceStick(st, x[0])), jobs = tab === 'finish' ? sticks.concat(bodies) : bodies.concat(sticks);
+  const next = () => { if (view.screen !== 'shop') return; const job = jobs.shift(); if (!job) return; job(); setTimeout(next, 90); }; setTimeout(next, 250);
+}
+function danceTidy() { const L = S.look || {}, keep = ['+', '+' + (L.outfit || ''), '+' + (L.finish || '')]; for (const k in danceArt) if (!keep.some(x => k.endsWith(x))) delete danceArt[k]; }   // colours not being worn are let go on the way out
 function danceLook(id, plain) {
-  const L = plain ? {} : looks(), st = S.staff || 'oakheart', kb = `rig-${id}+${L.outfit || ''}`, ks = `staff-${st}+${L.finish || ''}`;
-  const get = (key, make) => { if (!(key in danceArt)) { danceArt[key] = null; make().then(loadImg).then(im => { danceArt[key] = im; }).catch(() => {}); } return danceArt[key]; };
-  const body = get(kb, () => L.outfit ? paintLook('rig-' + id, L) : Promise.resolve(artFile('rig-' + id))), stick = get(ks, () => L.finish ? paintLook('staff-' + st, { finish: L.finish }) : loadArt('staff-' + st, true));
+  const L = plain ? {} : looks(), st = S.staff || 'oakheart', body = danceBody(id, L.outfit), stick = danceStick(st, L.finish);
   if (body) danceLook.body = body; if (stick) danceLook.stick = stick;   // while a new colour is being mixed, keep wearing the last one
   return { id, staff: st, fire: L.glow ? shopItem('glow', L.glow)[3] : null, body: body || (danceLook.id === id && !plain ? danceLook.body : null), stick: stick || (plain ? null : danceLook.stick), _: danceLook.id = id };
 }
@@ -883,29 +890,29 @@ function burst([x, y], color, k) {
   for (let i = 0; i < 12; i++) h += `<g transform="rotate(${i * 30})"><circle cy="${-30 * k}" r="${(i % 2 ? 5 : 7) * k ** .5}" fill="${i % 3 ? color : '#fff6d8'}" class="b-dot" style="--d:${(-46 - (i % 2) * 26) * k}px"/></g>`;
   g.innerHTML = h; app.querySelector('.map-wrap > svg').appendChild(g); setTimeout(() => g.remove(), 1300);
 }
+// Moving on to the next stop. The paintings only face us, and stepping sideways like that looks like a crab, so for now the
+// character slips away in a glow, the footprints lead on, and they arrive ahead of them. (Dance.draw can walk; it waits for side-on art.)
 function walk(trail, a, z) {
-  const line = alongTrail(trail, 240, 0), near = p => line.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, i] : m; }, [1e9, 0])[1];
-  const i0 = near(a), i1 = near(z), tok = app.querySelector('.token'), cv = app.querySelector('.dancer'), t0 = performance.now() + 250;
-  const gone = [0]; for (let i = Math.min(i0, i1); i < Math.max(i0, i1); i++) gone.push(gone[gone.length - 1] + Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]));
-  const far = gone[gone.length - 1], ms = Math.max(900, Math.min(4200, far / 0.095)); let was = null;
-  const step = t => {
-    if (!tok.isConnected) return;
-    const k = Math.max(0, Math.min(1, (t - t0) / ms)), e = k < .12 ? k * k / .24 / .88 : k > .88 ? 1 - (1 - k) ** 2 / .24 / .88 : (k - .06) / .88;   // sets off, keeps an even pace, settles
-    const f = i0 + (i1 - i0) * e, q = line[Math.floor(f)], n = line[Math.min(239, Math.ceil(f))], u = f % 1, x = q[0] + (n[0] - q[0]) * u;
-    tok.setAttribute('transform', k >= 1 ? '' : `translate(${x - z[0]} ${q[1] + (n[1] - q[1]) * u - z[1]})`);
-    if (cv) { const dir = was === null || Math.abs(x - was) < .01 ? (cv.step ? cv.step.dir : 0) : (cv.step ? cv.step.dir : 0) * .85 + Math.sign(x - was) * .15; cv.step = k >= 1 ? null : { p: Math.PI * Math.max(1, Math.round(far / 30)) * e, a: Math.min(1, k / .1, (1 - k) / .1), dir }; was = x; }   // one step every 30 units of ground, ending with both feet down
-    if (k < 1) requestAnimationFrame(step);
+  const tok = app.querySelector('.token'), cv = app.querySelector('.dancer'); if (!tok) return; const el = cv || tok, at = p => p === z ? '' : `translate(${a[0] - z[0]} ${a[1] - z[1]})`;
+  tok.setAttribute('transform', at(a)); if (cv) cv.moved = true;
+  el.animate([{ opacity: 1, filter: 'brightness(1)' }, { opacity: 0, filter: 'brightness(2.2)' }], { duration: 420, delay: 250, easing: 'ease-in', fill: 'forwards' }).onfinish = e => {
+    if (!tok.isConnected) return; tok.setAttribute('transform', ''); if (cv) cv.moved = true;
+    setTimeout(() => { e.target.cancel(); el.animate([{ opacity: 0, filter: 'brightness(2.2)' }, { opacity: 1, filter: 'brightness(1)' }], { duration: 520, easing: 'ease-out' }); }, 420);
   };
-  tok.setAttribute('transform', `translate(${a[0] - z[0]} ${a[1] - z[1]})`); requestAnimationFrame(step);
 }
 let hoverEl = null;
 function showHover(text, target) {
   hideHover();
   hoverEl = document.createElement('div'); hoverEl.className = 'hovercard'; hoverEl.textContent = text;
   document.body.appendChild(hoverEl);
-  const r = target.getBoundingClientRect();
-  const x = Math.min(window.innerWidth - hoverEl.offsetWidth - 10, Math.max(10, r.left + r.width / 2 - hoverEl.offsetWidth / 2));
-  hoverEl.style.left = x + 'px'; hoverEl.style.top = Math.max(10, r.top - hoverEl.offsetHeight - 10) + 'px';
+  const r = (target.querySelector('.disc') || target).getBoundingClientRect(), stars = target.querySelector('.stars'), w = hoverEl.offsetWidth, h = hoverEl.offsetHeight, cx = r.left + r.width / 2, cy = r.top + r.height / 2, gap = 16, foot = stars ? stars.getBoundingClientRect().bottom + 6 : r.bottom + gap;
+  // Below the stop, beside it or above it: whichever hides the least, the dancer above all.
+  const busy = [...document.querySelectorAll('.dancer, .node .disc, .topbar .chip')].filter(e => !target.contains(e)).map(e => [e.getBoundingClientRect(), e.classList.contains('dancer') ? 6 : 1]);
+  const spots = [[cx - w / 2, foot], [r.right + gap, cy - h / 2], [cx - w / 2, r.top - h - gap], [r.left - w - gap, cy - h / 2]].map(([x, y], i) => {
+    x = Math.min(innerWidth - w - 10, Math.max(10, x)); y = Math.min(innerHeight - h - 10, Math.max(10, y));
+    const over = ([b, k]) => k * Math.max(0, Math.min(x + w, b.right) - Math.max(x, b.left)) * Math.max(0, Math.min(y + h, b.bottom) - Math.max(y, b.top)); return [busy.reduce((n, b) => n + over(b), 0) + 9 * over([r, 1]) + i, x, y];
+  }).sort((a, b) => a[0] - b[0])[0];
+  hoverEl.style.left = spots[1] + 'px'; hoverEl.style.top = spots[2] + 'px';
 }
 function hideHover() { if (hoverEl) { hoverEl.remove(); hoverEl = null; } }
 
@@ -1463,7 +1470,7 @@ function renderShop() {
       <div class="wares">${card('', shop.none, 0)}${shop.items.map(x => card(...x)).join('')}</div>
       <div class="buybar"><span id="picked">Choose something to try it on.</span><button class="btn primary" data-act="buy" disabled>Buy</button></div>
       <div class="muted shopnote">Level ${level()} ${rank()}. Buying uses up XP, but your level and rank never go down.</div></div></div>`;
-  applyArt($('#bg'), 'bio-bridgewood'); dressToken();
+  applyArt($('#bg'), 'bio-bridgewood'); dressToken(); mixAhead(tab);
   const say = t => { $('#patter').textContent = t; };
   let picked = null;
   const buy = app.querySelector('[data-act=buy]'), note = $('#picked');
