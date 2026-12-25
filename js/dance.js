@@ -1,11 +1,34 @@
 /* The player's character really dancing. The body and arms are cut from the paintings (tools/build_rig.py) and moved by joint tracks
    traced from real dragon staff footage (tools/trace_motion.py). The staff is drawn separately, so any staff and any colour works. */
 const Dance = (() => {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), VIEW = { x: 900, y: 760, foot: 716 };   // the stage, in rig pixels, with the character's feet near the bottom
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), VIEW = { x: 900, y: 880, foot: 836 };   // the stage, in rig pixels, with the character's feet near the bottom
   // One pose out of a move, anywhere between two traced frames.
   function pose(mv, ph) {
     const F = mv.frames, n = F.length, at = ((ph % 1) + 1) % 1 * n, i = Math.floor(at) % n, u = at - Math.floor(at), a = F[i], b = F[(i + 1) % n];
     return a.map((v, k) => v + (b[k] - v) * u);
+  }
+  // The dance: two chi rolls, then the staff wheels round in front of the chest, lifts into a flat spin overhead, and comes back down into the rolls.
+  // To the traced pose it adds [19] how flat the spin is seen (1 = facing us, below 0 = overhead, from underneath) and [20] the staff's own roll.
+  const SPIN = 5, TURNS = 6, ease = v => (v = Math.max(0, Math.min(1, v))) * v * (3 - 2 * v), mix = (a, b, u) => a + (b - a) * u;
+  const total = mv => 2 * mv.secs + SPIN;
+  function bend(s, w, a, b, out) {   // the elbow between a shoulder and a wrist, on the outer, lower side
+    const dx = w[0] - s[0], dy = w[1] - s[1], d = Math.hypot(dx, dy) || 1, m = Math.max(0, Math.min(1, (d * d + a * a - b * b) / (2 * d * d))), h = Math.sqrt(Math.max(0, a * a - m * m * d * d)), nx = -dy / d * out, ny = dx / d * out;
+    return [s[0] + dx * m + nx * h, s[1] + dy * m + ny * h];
+  }
+  function flow(mv, r, t) {
+    const chi = 2 * mv.secs, all = total(mv), v = ((t % all) + all) % all;
+    if (v <= chi) { const p = pose(mv, v / mv.secs); p[19] = 1; p[20] = v / mv.secs * 3 * Math.PI; return p; }
+    const u = (v - chi) / SPIN, w = ease(u / .11) * ease((1 - u) / .11), up = ease((u - .4) / .16) * ease((.94 - u) / .16), p = pose(mv, 0), J = r.joints, mid = (r.sh[0][0] + r.sh[1][0]) / 2;
+    const beat = 2 * Math.PI * u, hx = 20 * Math.sin(beat * 2) * (1 - up * .6), hy = -4 + 5 * Math.cos(beat * 4), lean = .025 * Math.sin(beat * 2);
+    const cx = mid + hx + 34 * Math.sin(beat * 2 + .5) * (1 - up), cy = mix(224, -52, up) + hy;
+    const reach = i => {   // where one arm goes: the right hand turns the staff at the chest while the left balances; overhead both hold it
+      const out = i ? 1 : -1, s = [r.sh[i][0] + hx + lean * (r.hip - r.sh[i][1]), r.sh[i][1] + hy], hand = J[3] - J[2], hold = i ? 1 : up;
+      const grip = [mix(cx + out * 40, cx + out * 24, up), mix(cy + 26, cy + 44, up)], free = [s[0] + out * (J[2] * .86), s[1] + 34 + 14 * Math.sin(beat * 2)], W = [mix(free[0], grip[0], hold), mix(free[1], grip[1], hold)];
+      const E = bend(s, W, J[1], J[2] - J[1], i ? mix(-1, 1, up) : -1), aim = hold > .5 ? Math.atan2(cy - 8 - W[1], cx - out * 6 - W[0]) : Math.atan2(-.35, out), H = [W[0] + Math.cos(aim) * hand * .72, W[1] + Math.sin(aim) * hand * .72]; return [...E, ...W, ...H];
+    };
+    // the turning: gathers speed, holds it, and eases off, always finishing on whole turns
+    const A = .13, k = 1 / (1 - A), turned = u < A ? k * u * u / (2 * A) : u > 1 - A ? 1 - k * (1 - u) * (1 - u) / (2 * A) : k * (u - A / 2), full = 2 * Math.PI * TURNS * turned;
+    const q = [hx, hy, lean, .02 * Math.sin(beat * 2), ...reach(0), ...reach(1), cx, cy, 0].map((x, i) => mix(p[i], x, w)); q[18] = p[18] * (1 - w) + full; q[19] = mix(1, -.2, up); q[20] = 6 * Math.PI + u * 4 * Math.PI; return q;
   }
   // Bends one straightened arm along shoulder, elbow, wrist and fingertip by drawing it in thin slices.
   function arm(g, img, r, i, pts) {
@@ -19,17 +42,17 @@ const Dance = (() => {
       x += c * w * k; y += s * w * k; t += w; prev = a;
     }
   }
-  let base = [1, 0, 0, 1, 0, 0], PERIOD = 3.644, lite = 0;   // the whole dance, fire and all, repeats after two rolls
+  let base = [1, 0, 0, 1, 0, 0], PERIOD = 8.644, lite = 0;   // the whole dance, fire and all, repeats after this long
   const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
   // Where the hub sits in each staff picture (of 800), its metal, and what burns at the tips when no other fire was bought.
   const STAFF = { oakheart: { hub: 92, metal: '#b08a5a', fire: { h: 26 } }, aurex: { hub: 137, metal: '#d2a344', fire: { h: 46, span: 1.5 } }, tidecaller: { hub: 118, metal: '#b8c6cc', tip: [0, 368, 58, 62], fire: { h: 182, s: .6, cool: 1 } }, stormforged: { hub: 143, metal: '#8f72ad', tip: [8, 362, 80, 74], fire: { h: 276, s: .7, cool: 1 } } };
   const TIPS = 5, hsl = (h, s, l, a) => `hsla(${h},${s * 100}%,${l * 100}%,${a})`;
   // Every tip in the round: five at each end on a wheel that rolls with the staff, seen slightly from the side. z > 0 is nearer to us.
-  function tips(p, len, roll, hub) {
-    const c = Math.cos(p[18]), s = Math.sin(p[18]), L = len / .95, out = [], reach = L * .118, axle = L * (.5 - hub / 800);
+  function tips(p, len, hub) {
+    const c = Math.cos(p[18]), s = Math.sin(p[18]), L = len / .95, out = [], reach = L * .118, axle = L * (.5 - hub / 800), f = p[19], q = Math.sqrt(Math.max(0, 1 - f * f)), roll = p[20];
     for (const end of [-1, 1]) for (let i = 0; i < TIPS; i++) {
-      const th = roll + i * 2 * Math.PI / TIPS + (end > 0 ? .6 : 0), z = Math.sin(th), u = end * axle + end * L * .03 + z * reach * .42, v = Math.cos(th) * reach;
-      out.push({ x: p[16] + c * u - s * v, y: p[17] + s * u + c * v, hx: p[16] + c * end * axle, hy: p[17] + s * end * axle, z });
+      const th = roll + i * 2 * Math.PI / TIPS + (end > 0 ? .6 : 0), z = Math.sin(th), u = end * axle + end * L * .03 + z * reach * .42 * f, v = Math.cos(th) * reach;
+      out.push({ x: p[16] + c * u - s * v, y: p[17] + (s * u + c * v) * f - q * z * reach, hx: p[16] + c * end * axle, hy: p[17] + s * end * axle * f, z: z * f * reach + q * (s * u + c * v) });
     }
     return out;
   }
@@ -56,25 +79,25 @@ const Dance = (() => {
     const [x0, y0] = [trail[0][i].x, trail[0][i].y]; list.sort((a, b) => b[0] - a[0]); const m = g.getTransform();
     const R = 38 * big; g.drawImage(halo(f), x0 - R, y0 - R, 2 * R, 2 * R);   // the light around it
     for (const [a, x, y, r, k, dx, dy] of list) {   // each lick leans back along the way it came, and upward
-      const d = Math.hypot(dx, dy) || 1, c = -dy / d, s = dx / d, long = 1.05 + Math.min(.55, d / 70); g.setTransform(m); g.transform(c, s, -s, c, x, y); g.globalAlpha = Math.min(1, 1.2 - a * a * .9); g.drawImage(heat(f, Math.max(0, k)), -r, -r * 2.7 * long, r * 2, r * 4 * long);
+      const d = Math.hypot(dx, dy) || 1, c = -dy / d, s = dx / d, long = 1.05 + Math.min(1.15, d / 70); g.setTransform(m); g.transform(c, s, -s, c, x, y); g.globalAlpha = Math.min(1, 1.2 - a * a * .9); g.drawImage(heat(f, Math.max(0, k)), -r, -r * 2.7 * long, r * 2, r * 4 * long);
     }
     g.setTransform(m); g.globalAlpha = 1;
     const sparks = 2 + Math.round((f.dust || 0) / 14);   // sparks let go and drift up
     for (let k = 0; k < sparks; k++) { const beat = Math.round(PERIOD * .9), v = t * beat / PERIOD + k / sparks + i * .29, whole = Math.floor(v), cyc = wrap(whole, beat), u = v - whole, q = trail[Math.min(n, 1 + Math.floor(rnd(k, cyc + i) * n))][i]; g.fillStyle = hsl(f.h2 === undefined ? f.h + 10 : f.h + (f.h2 - f.h) * u, f.s ?? .95, .8, (1 - u) * .9); g.beginPath(); g.arc(q.x + (rnd(k + 3, cyc) - .5) * 46 * u, q.y - 8 - u * 52, 2.3 - 1.4 * u, 0, 6.283); g.fill(); }
   }
   // The staff: its shaft and hubs, metal spokes, and what burns at the ends.
-  function staff(g, img, mv, t, kind, want) {
-    PERIOD = 2 * mv.secs; const K = STAFF[kind] || STAFF.oakheart, f = want || K.fire, painted = !want && K.tip, S = img.naturalWidth || img.width, L = mv.staff / .95, N = 13, trail = [], T = trail.T = .25 + .16 * (f.span || 1.15); let p;
-    for (let k = 0; k < N; k++) { const ph = (t - T * k / (N - 1)) / mv.secs, q = pose(mv, ph); if (!k) p = q; trail.push(tips(q, mv.staff, ph * 2 * Math.PI * 1.5, K.hub)); }
+  function staff(g, img, mv, rig, t, kind, want) {
+    PERIOD = total(mv); const K = STAFF[kind] || STAFF.oakheart, f = want || K.fire, painted = !want && K.tip, S = img.naturalWidth || img.width, L = mv.staff / .95, N = 13, trail = [], T = trail.T = .25 + .16 * (f.span || 1.15); let p;
+    for (let k = 0; k < N; k++) { const q = flow(mv, rig, t - T * k / (N - 1)); if (!k) p = q; trail.push(tips(q, mv.staff, K.hub)); }
     const now = trail[0], order = now.map((q, i) => i).sort((a, b) => now[a].z - now[b].z);
     const spoke = i => { const q = now[i]; g.setTransform(...base); g.lineCap = 'round'; for (const [w, c] of [[6, 'rgba(40,26,14,.8)'], [3.4, K.metal]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(q.hx, q.hy); g.lineTo(q.x, q.y); g.stroke(); } };
     const lit = i => { g.setTransform(...base); flames(g, trail, i, t, f, now[i].z > 0); if (painted) { const [sx, sy, sw, sh] = K.tip, z = L / 800, q = now[i]; g.drawImage(img, sx * S / 800, sy * S / 800, sw * S / 800, sh * S / 800, q.x - sw * z / 2, q.y - sh * z / 2, sw * z, sh * z); } };
     order.filter(i => now[i].z <= 0).forEach(i => { spoke(i); lit(i); });
-    const c = Math.cos(p[18]), s = Math.sin(p[18]), half = L * (.5 - (K.hub - 23) / 800); g.save(); g.setTransform(...mul(base, [c, s, -s, c, p[16], p[17]])); g.beginPath(); g.rect(-half, -L * .036, half * 2, L * .072); g.clip(); g.drawImage(img, -L / 2, -L / 2, L, L); g.restore();
+    const c = Math.cos(p[18]), s = Math.sin(p[18]) * p[19], d = Math.hypot(c, s) || .001, half = L * (.5 - (K.hub - 23) / 800); g.save(); g.setTransform(...mul(base, [c, s, -s / d, c / d, p[16], p[17]])); g.beginPath(); g.rect(-half, -L * .036, half * 2, L * .072); g.clip(); g.drawImage(img, -L / 2, -L / 2, L, L); g.restore();
     order.filter(i => now[i].z > 0).forEach(i => { spoke(i); lit(i); });
   }
   function draw(g, W, H, img, rig, stick, mv, t, kind, fire, step) {
-    const k = Math.min(H / VIEW.y, W / (VIEW.x * .84)), p = pose(mv, t / mv.secs), rise = step ? -9 * step.a * Math.abs(Math.sin(step.p)) : 0; if (rise) { p[1] += rise; for (const i of [5, 7, 9, 11, 13, 15, 17]) p[i] += rise; }
+    const k = Math.min(H / VIEW.y, W / (VIEW.x * .84)), p = flow(mv, rig, t), rise = step ? -9 * step.a * Math.abs(Math.sin(step.p)) : 0; if (rise) { p[1] += rise; for (const i of [5, 7, 9, 11, 13, 15, 17]) p[i] += rise; }
     const [hx, hy, lean, nod] = p, bw = rig.body[0], ox = VIEW.x / 2 - bw / 2, oy = VIEW.foot - rig.foot; base = [k, 0, 0, k, (W - VIEW.x * k) / 2, H - VIEW.y * k];
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); base = mul(base, [1, 0, 0, 1, ox, oy]);
     g.setTransform(...mul(base, [1, 0, 0, 1, bw / 2 + hx * .4, rig.foot + 2])); g.fillStyle = 'rgba(10,14,20,.28)'; g.beginPath(); g.ellipse(0, 0, bw * .36, 13, 0, 0, 6.283); g.fill();
@@ -94,11 +117,11 @@ const Dance = (() => {
     slab(0, bw, neck, hip, sway(neck), sway(hip), 1); slab(0, bw, 0, neck, sway(0), sway(neck), 0);
     const at = q => [q[0] + hx + lean * (rig.hip - q[1]), q[1] + hy], A = [at(rig.sh[0]), [p[4], p[5]], [p[6], p[7]], [p[8], p[9]]], B = [at(rig.sh[1]), [p[10], p[11]], [p[12], p[13]], [p[14], p[15]]];
     arm(g, img, rig, 0, A); arm(g, img, rig, 1, B);
-    if (stick) staff(g, stick, mv, t, kind, fire);
+    if (stick) staff(g, stick, mv, rig, t, kind, fire);
   }
   // Drawing a dancer takes hundreds of small strokes, too many for a TV stick to repeat all day. So each look is drawn once per frame of its
   // loop and then simply replayed. Only a big dancer or a walking one is drawn live.
-  const books = new Map(), BUDGET = 16e6;
+  const books = new Map(), BUDGET = 18e6;
   function book(sig, w, h, count) {
     const key = [sig, w, h].join('|'); let b = books.get(key);
     if (b) { books.delete(key); books.set(key, b); return b; }
@@ -117,12 +140,12 @@ const Dance = (() => {
       const dt = last ? now - last : 0; if (last && dt < 30) return; last = now;
       if (place && (canvas.step || walked || canvas.moved || now - placed > 400)) { place(canvas); placed = now; canvas.moved = false; } walked = !!canvas.step;
       const cw = canvas.clientWidth, ch = canvas.clientHeight; if (!cw || !ch) return;
-      const dpr = Math.min(2, devicePixelRatio || 1), small = ch * dpr <= 440, cap = small ? 380 : [640, 460, 340][lite], z = Math.min(dpr, cap / ch), w = Math.round(cw * z), h = Math.round(ch * z), hold = still || calm.matches;
+      const dpr = Math.min(2, devicePixelRatio || 1), small = ch * dpr <= 440, cap = small ? 310 : [640, 460, 340][lite], z = Math.min(dpr, cap / ch), w = Math.round(cw * z), h = Math.round(ch * z), hold = still || calm.matches;
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; shown = ''; }
       const mv = RIGS[id].moves['chi-roll'], sig = [idOf(body), idOf(stick), kind, fire ? [fire.h, fire.h2, fire.s, fire.dust] : ''].join(); if (hold && shown.startsWith(sig + '#') && !canvas.step) return;
       if (!hold) t += Math.min(canvas.busy ? 75 : 100, dt) / 1000;   // while frames are still being drawn, a slow device plays a touch slower instead of skipping
       if (small && !canvas.step) {
-        const loop = 2 * mv.secs, count = Math.round(loop * (h <= 240 ? 24 : 20)), n = Math.floor((t % loop) / loop * count) % count; if (shown === sig + '#' + n) return;
+        const loop = total(mv), count = Math.round(loop * (h <= 240 ? 24 : 20)), n = Math.floor((t % loop) / loop * count) % count; if (shown === sig + '#' + n) return;
         const bw = Math.min(w, Math.round(h * 1.22)), b = book(sig, bw, h, count); let f = b.frames[n];
         if (!f) { f = b.frames[n] = document.createElement('canvas'); f.width = bw; f.height = h; draw(f.getContext('2d'), bw, h, body, RIGS[id], stick, mv, n * loop / count, kind, fire); b.left--; } canvas.busy = b.left > 0;
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.drawImage(f, Math.round((w - bw) / 2), 0); shown = sig + '#' + n; return;
@@ -132,5 +155,5 @@ const Dance = (() => {
     };
     requestAnimationFrame(step);
   }
-  return { mount, draw, VIEW, has: id => typeof RIGS !== 'undefined' && !!RIGS[id] };
+  return { mount, draw, VIEW, total, has: id => typeof RIGS !== 'undefined' && !!RIGS[id] };
 })();

@@ -465,3 +465,6 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 .dreamt:hover { background: rgba(197,138,240,.2); border-color: #c58af0; }
 .charpick .card { flex: 0 1 420px; } .charpick .card .art { height: clamp(110px, calc(100vh - 330px), 400px); }
 .trails.marks { z-index: 1; }
+
+/* SoundCloud's player works out of sight; the song's name is shown in the game */
+.scplayer { position: fixed; left: -400px; bottom: 0; width: 320px; height: 120px; border: 0; opacity: .01; pointer-events: none; }

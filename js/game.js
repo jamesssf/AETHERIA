@@ -52,7 +52,7 @@ const CHAR_HAND = { tinker: [0.88, 0.544, 0.358], monk: [0.905, 0.535, 0.378], r
 function tokenSVG([nx, ny], k = 1, gap = 96) {
   const id = S.char || 'ranger', [fx, fy, ar] = CHAR_HAND[id] || CHAR_HAND.ranger;
   if (typeof Dance !== 'undefined' && Dance.has(id)) {   // the stage the dancer stands on; the canvas itself follows this box
-    const H = 156 * k, W = H * Dance.VIEW.x / Dance.VIEW.y, cx = nx - (gap + 18) * k < 66 * k ? nx + 112 * k : nx - (gap + 18) * k;
+    const H = 180 * k, W = H * Dance.VIEW.x / Dance.VIEW.y, cx = nx - (gap + 18) * k < 66 * k ? nx + 112 * k : nx - (gap + 18) * k;
     return `<g class="token"><rect id="tokbox" x="${cx - W / 2}" y="${ny + 20 * k - H * Dance.VIEW.foot / Dance.VIEW.y}" width="${W}" height="${H}" fill="none"/></g>`;
   }
   const h = 130 * k, w = h * ar, x = nx - gap * k - w < 8 ? nx + 44 * k : nx - gap * k - w, y = ny - h + 20 * k;
@@ -923,7 +923,7 @@ let rateTimer = null;
 function videoHTML(id, title, cls = '') {
   return `<div class="vwrap"><div class="video-box ${cls} ${S.mirror ? 'mirror' : ''}"><iframe class="yt" tabindex="-1" src="${embed(id)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div></div>`;
 }
-const MOOD_NAMES = { calm: 'Calm', groove: 'Groove', upbeat: 'Upbeat', all: 'Mix' };
+const MOOD_NAMES = { calm: 'Calm', groove: 'Groove', upbeat: 'Upbeat', all: 'Mix', sc: 'SoundCloud' };
 const moodLabel = () => `&#9835; ${S.music ? MOOD_NAMES[S.mood ?? 'upbeat'] : 'Music off'}`;
 function vctlHTML(id) {
   return `<div class="vctl">
@@ -942,8 +942,8 @@ function ytCmd(root, func, args = []) {
 function wireVideo(root) {
   const beat = root.querySelector('[data-v=music]');   // one button walks through the moods, then off
   if (beat) beat.onclick = () => {
-    const ks = ['calm', 'groove', 'upbeat', 'all'], i = ks.indexOf(S.mood ?? 'upbeat');
-    if (!S.music) { S.music = true; S.mood = 'calm'; save(); Music.setMood('calm'); Music.start(); } else if (i === 3) { S.music = false; save(); Music.stop(); } else Music.setMood(ks[i + 1]);
+    const ks = ['calm', 'groove', 'upbeat', 'all'].concat(S.sc ? ['sc'] : []), i = ks.indexOf(S.mood ?? 'upbeat');
+    if (!S.music) { S.music = true; S.mood = 'calm'; save(); Music.setMood('calm'); Music.start(); } else if (i === ks.length - 1) { S.music = false; save(); Music.stop(); } else Music.setMood(ks[i + 1]);
     beat.innerHTML = moodLabel(); beat.classList.toggle('on', S.music);
   };
   const apply = () => ytCmd(root, 'setPlaybackRate', [S.rate]);
@@ -1074,6 +1074,7 @@ function openSettings() {
       <div class="settings-row"><label>Look</label><button class="btn small" data-act="char">Change character</button><button class="btn small" data-act="staff">Change staff</button></div>
       <div class="settings-row"><label for="mus">Focus music</label><input id="mus" type="checkbox" ${S.music ? 'checked' : ''}><input id="musvol" type="range" min="0" max="1" step="0.05" value="${S.musicVol ?? 0.5}" style="width:160px"><button class="btn small" data-act="nextsong">Next song</button><span class="muted">Now playing: <b id="nowplaying">${Music.title || 'nothing yet'}</b></span></div>
       <div class="settings-row"><label>Music style</label>${[['calm', 'Calm'], ['groove', 'Easy groove'], ['upbeat', 'Upbeat'], ['all', 'Mix of all']].map(([k, t]) => `<button class="tab ${(S.mood ?? 'upbeat') === k ? 'on' : ''}" data-mood="${k}">${t}</button>`).join('')}</div>
+      <div class="settings-row"><label for="scurl">SoundCloud</label><input id="scurl" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200" placeholder="profile name or playlist link" style="width:300px" value="${esc((S.sc || '').replace('https://soundcloud.com/', ''))}"><button class="btn small" data-act="scplay">Play</button>${S.sc ? '<button class="btn small" data-act="scoff">Remove</button>' : ''}<span class="muted" id="scnote" aria-live="polite">${S.sc ? '' : 'Play a public SoundCloud profile or playlist instead of the game&#8217;s songs.'}</span></div>
       <div class="settings-row"><label>Remote test</label><span class="muted">Press any button on your remote: <b id="lastkey" style="color:var(--gold)">${Remote.lastKey || 'nothing yet'}</b></span></div>
       <div class="settings-row"><label for="unlock">Explore mode</label><input id="unlock" type="checkbox" ${S.explore ? 'checked' : ''}><span class="muted">Look inside locked areas and watch their videos. Locks stay until you earn them.</span></div>
       <div class="settings-row"><label for="unlockall">Unlock all areas</label><input id="unlockall" type="checkbox" ${S.unlockAll ? 'checked' : ''}><span class="muted">Removes every lock so you can record progress anywhere. For players who already know the earlier moves.</span></div>
@@ -1085,6 +1086,12 @@ function openSettings() {
   r.querySelector('#sname').onchange = e => { S.name = e.target.value.trim(); save(); };
   r.querySelector('#mus').onchange = e => { S.music = e.target.checked; save(); if (S.music) Music.start(); else Music.stop(); };
   r.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => { r.querySelectorAll('[data-mood]').forEach(x => x.classList.toggle('on', x === b)); Music.setMood(b.dataset.mood); });
+  const scPlay = () => {
+    const u = Cloud.clean(r.querySelector('#scurl').value), n = r.querySelector('#scnote'); if (!u) { n.textContent = 'That doesn\u2019t look like a SoundCloud name or link.'; return; }
+    S.sc = u; S.music = true; r.querySelector('#mus').checked = true; r.querySelectorAll('[data-mood]').forEach(x => x.classList.remove('on')); n.textContent = 'Connecting\u2026'; Cloud.reset(); Music.setMood('sc'); if (!Music.playing) Music.start();
+  };
+  r.querySelector('[data-act=scplay]').onclick = scPlay; r.querySelector('#scurl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); scPlay(); } });
+  const so = r.querySelector('[data-act=scoff]'); if (so) so.onclick = () => { delete S.sc; Cloud.reset(); Music.setMood('all'); so.remove(); r.querySelector('#scurl').value = ''; r.querySelector('#scnote').textContent = 'Removed.'; r.querySelectorAll('[data-mood]').forEach(x => x.classList.toggle('on', x.dataset.mood === 'all')); };
   r.querySelector('#musvol').oninput = e => { S.musicVol = +e.target.value; save(); Music.setVolume(); };
   r.querySelector('[data-act=nextsong]').onclick = () => { if (!S.music) { S.music = true; r.querySelector('#mus').checked = true; save(); } if (Music.playing) Music.next(); else Music.start(); };
   r.querySelector('#unlock').onchange = e => { S.explore = e.target.checked; save(); };
@@ -1562,6 +1569,37 @@ function boatSVG() {
     <path d="M180 60 q12 -14 2 -26 q-8 8 -10 20" fill="#7a5230" stroke="#3a2614" stroke-width="2"/></svg>`);
 }
 
+/* ---------------- SoundCloud: a public profile or playlist, played by SoundCloud's own player and steered from here ---------------- */
+const Cloud = (() => {
+  let w = null, frame = null, ready = false, want = false, vol = 50, title = '', bad = false, timer = 0;
+  // Takes a link, or just a profile name, and returns a plain soundcloud.com address, or '' if it can't be one.
+  function clean(v) {
+    v = String(v || '').trim().replace(/^@/, '').split(/[?#]/)[0].replace(/\/+$/, ''); if (!v) return '';
+    v = v.replace(/^https?:\/\//i, '').replace(/^(www\.|m\.)/i, ''); const short = /^on\.soundcloud\.com\//i.test(v); v = v.replace(/^(on\.)?soundcloud\.com\//i, '');
+    return /^[\w-]+(\/[\w-]+){0,4}$/.test(v) ? `https://${short ? 'on.' : ''}soundcloud.com/${v}` : '';
+  }
+  const note = t => { const n = document.getElementById('scnote'); if (n) n.textContent = t; };
+  function fail(why) { clearTimeout(timer); if (bad) return; bad = true; drop(); const n = document.getElementById('scnote'); if (n) n.textContent = why; else toast(why); Music.fallback(); }   // the game's own songs carry on
+  function drop() { clearTimeout(timer); if (frame) frame.remove(); frame = w = null; ready = false; title = ''; }
+  function reset() { drop(); bad = false; }
+  const script = () => window.SC_API || (window.SC_API = new Promise((ok, no) => { const own = document.createElement('script'); own.src = 'https://w.soundcloud.com/player/api.js'; own.onload = () => window.SC && window.SC.Widget ? ok(window.SC.Widget) : no(); own.onerror = () => { window.SC_API = null; own.remove(); no(); }; document.head.append(own); }));
+  function open() {
+    if (frame) return; const f = frame = document.createElement('iframe'); f.className = 'scplayer'; f.allow = 'autoplay; encrypted-media'; f.tabIndex = -1; f.title = 'SoundCloud player'; f.setAttribute('aria-hidden', 'true');
+    f.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(S.sc) + '&auto_play=false&visual=false&show_comments=false&show_teaser=false&hide_related=true&single_active=false'; document.body.append(f);
+    timer = setTimeout(() => fail('Couldn\u2019t reach that on SoundCloud. Check the name, and that it\u2019s public.'), 20000);
+    script().then(Widget => {
+      if (frame !== f) return; w = Widget(f); const E = Widget.Events;
+      w.bind(E.READY, () => w.getSounds(list => {
+        if (frame !== f) return; if (!list || !list.length) return fail('Nothing public to play there yet.'); clearTimeout(timer); ready = true; w.setVolume(vol); note('Connected.'); if (want) w.play();
+        w.bind(E.FINISH, () => w.getCurrentSoundIndex(i => { if (i >= list.length - 1) { w.skip(0); if (want) w.play(); } }));   // round again after the last one
+      }));
+      w.bind(E.PLAY, () => { if (!want) return w.pause(); w.setVolume(vol); w.getCurrentSound(s => { if (!s || !s.title) return; const t = s.title + (s.user && s.user.username ? ' \u2013 ' + s.user.username : ''); if (t === title) return; title = t; note('Playing from SoundCloud.'); const n = document.getElementById('nowplaying'); if (n) n.textContent = t; else toast('\u266B ' + t + ' \u00B7 SoundCloud'); }); });
+      w.bind(E.ERROR, () => { if (!ready) fail('SoundCloud couldn\u2019t open that. Check the name, and that it\u2019s public.'); });
+    }).catch(() => { if (frame === f) fail('Couldn\u2019t reach SoundCloud.'); });
+  }
+  return { clean, reset, on: () => S.mood === 'sc' && !!S.sc && !bad, play() { want = true; open(); if (ready) w.play(); }, pause() { want = false; if (ready) w.pause(); }, next() { if (ready) w.next(); }, volume(v) { vol = Math.round(v * 100); if (ready) w.setVolume(vol); }, get title() { return title; } };
+})();
+
 /* ---------------- focus music: seven calm pieces that take turns (made by tools/render_tracks.py) ---------------- */
 const Music = (() => {
   // Finished recordings, a few minutes each, shuffled. Playing a file is far lighter than making sound live, so TV sticks stay smooth.
@@ -1573,6 +1611,8 @@ const Music = (() => {
   let queue = [], song = null;
   const SCENES = { title: 'Rotara Turns', prologue: 'The Stillness', voyage: 'Setting Out', awakening: 'Aurex Wakes', caravan: 'The Caravan' };   // the title theme loops; the prologue is scored to the story slides
   let scene = null;
+  const outside = () => !scene && Cloud.on();   // SoundCloud takes over, except where a scene has its own score
+  function go(fadeIn) { Cloud.volume(level()); if (outside()) { clearInterval(fade); el.pause(); song = 'sc'; Cloud.play(); return Promise.resolve(); } Cloud.pause(); load(); return el.play().then(() => ramp(level(), fadeIn)); }
   function load() {
     if (scene) { song = scene; el.src = `audio/${scene}.mp3`; return; }
     // go through every song once before any repeats
@@ -1593,13 +1633,17 @@ const Music = (() => {
   // Swap to the music that belongs to this screen, fading between them.
   function setScene(s) { if (s === scene) return; scene = s; if (playing) next(); else song = null; }
   function seek(t) { if (!playing || scene !== 'prologue' || song !== 'prologue') return; ramp(0, 180, () => { try { el.currentTime = t; } catch (e) { /* not loaded yet */ } if (el.paused) el.play().catch(() => {}); ramp(level(), 350); }); }
-  function setMood(m) { S.mood = m; save(); queue = []; if (!scene && !picks().includes(song)) { song = null; next(); } }
-  function next() { if (!playing) return load(); ramp(0, 500, () => { load(); el.play().then(() => ramp(level(), 800)).catch(() => {}); }); }
-  function start() { if (playing) return; playing = true; if (!song) load(); el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
-  function stop() { if (!playing) return; playing = false; ramp(0, 600, () => el.pause()); }
-  function setVolume() { if (playing) { clearInterval(fade); el.volume = level(); } }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) el.pause(); else if (playing) el.play().catch(() => {}); });
-  return { start, stop, setVolume, setMood, next, seek, setScene, get title() { return SONGS[song] || SCENES[song] || ''; }, get playing() { return playing; } };
+  function setMood(m) { S.mood = m; save(); queue = []; if (scene || !outside() && picks().includes(song)) return; if (song === 'sc') song = null; if (playing) { if (song === null && outside()) go(0); else next(); } else song = null; }
+  function next() {
+    if (!playing) { if (!outside()) load(); return; } if (outside() && song === 'sc') return Cloud.next();
+    if (song === 'sc' || el.paused) return void go(800).catch(() => {}); ramp(0, 500, () => { if (playing) go(800).catch(() => {}); });
+  }
+  function fallback() { if (playing && song === 'sc') { song = null; go(800).catch(() => {}); } }
+  function start() { if (playing) return; playing = true; if (outside()) return void go(0); if (!song || song === 'sc') load(); el.volume = 0; el.play().then(() => ramp(level(), 2500)).catch(() => { playing = false; }); }
+  function stop() { if (!playing) return; playing = false; Cloud.pause(); ramp(0, 600, () => { if (!playing) el.pause(); }); }
+  function setVolume() { if (playing) { clearInterval(fade); el.volume = level(); Cloud.volume(level()); } }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { el.pause(); if (song === 'sc') Cloud.pause(); } else if (playing) { if (song === 'sc') Cloud.play(); else el.play().catch(() => {}); } });
+  return { start, stop, setVolume, setMood, next, seek, setScene, fallback, get title() { return song === 'sc' ? Cloud.title : SONGS[song] || SCENES[song] || ''; }, get playing() { return playing; } };
 })();
 // Browsers only allow sound after a click or key press, so start on the first one.
 // The TV app allows it right away, so also try by itself, and keep listening until it really plays.
