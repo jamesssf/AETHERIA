@@ -665,10 +665,16 @@ function biomePoints(n, id) {
   const pts = [], count = n + 1, tall = portrait();
   if (!tall && TRAILS[id]) {
     const at = alongTrail(TRAILS[id], count), boss = at[count - 1];   // the boss stands at the very end of the path
-    const apart = p => Math.hypot(p[0] - boss[0], p[1] - boss[1]) >= 88 * depth(boss[1]);
-    if (n > 1 && !at.slice(0, n).every(apart)) {   // too tight at the top: share the moves out over the stretch before it
-      const fine = alongTrail(TRAILS[id], 400); let end = 399; while (end > 60 && !apart(fine[end])) end--;
-      return [...alongTrail(fine.slice(0, end + 1), n, 0), boss];
+    // Where the path doubles back, slide the moves along it until none sits on another (or on another's stars).
+    const fine = alongTrail(TRAILS[id], 160, 0.05), gap = (a, b, need) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 0.8) / (need * depth(Math.max(a[1], b[1])));
+    const room = (p, i) => at.reduce((m, q, k) => k === i ? m : Math.min(m, gap(p, q, k === n ? 88 : 66)), 9);
+    for (let turn = 0; turn < 40 && at.some((p, i) => i < n && room(p, i) < 1); turn++) {
+      const pos = at.map(p => fine.reduce((m, q, k) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[0] ? [d, k] : m; }, [1e9, 0])[1]);
+      for (let i = 0; i < n; i++) {
+        let best = pos[i], most = room(at[i], i); const lo = i ? pos[i - 1] + 3 : 0, hi = i < n - 1 ? pos[i + 1] - 3 : 156;
+        for (let k = lo; k <= hi; k++) { const r = Math.min(1.25, room(fine[k], i)); if (r > most + 0.01) { most = r; best = k; } }
+        if (best !== pos[i]) { pos[i] = best; at[i] = fine[best]; }
+      }
     }
     return at;
   }
