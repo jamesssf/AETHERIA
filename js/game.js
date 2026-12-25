@@ -38,7 +38,7 @@ const PALETTES = {
   world: ['#cfe7ef', '#5f97b8', '#6f9f7e', '#4b7c68', '#2d5160'],
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
-const WORLD_SPOTS = { greenreach: [234, 556], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
+const WORLD_SPOTS = { greenreach: [222, 499], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
 const LABEL_SIDE = { stormspire: ['', '', '', 'r', 'l', 'r'] };   // names that sit beside their stop instead of under it, to keep the path clear
 const CARAVAN_SPOT = [104, 766], DREAM_SPOT = [150, 146];
 const BIOME_SPOTS = {
@@ -589,7 +589,7 @@ function footprints(id, lines, size = () => 1) {
 }
 // How far across the world the footprints reach: to the land you're in, or all the way once everything is free.
 function worldWalked(here) {
-  if (!here) return WORLD_TRAIL.runs; const runs = WORLD_TRAIL.runs, last = [2, 7, 9, runs.length - 1][here.ci], goal = WORLD_SPOTS[DATA[here.ci].id];
+  if (!here) return WORLD_TRAIL.runs; const runs = WORLD_TRAIL.runs, last = [0, 7, 9, runs.length - 1][here.ci], goal = WORLD_SPOTS[DATA[here.ci].id];
   return runs.slice(0, last + 1).map((r, i) => { if (i < last) return r; const k = r.findIndex(p => Math.hypot(p[0] - goal[0], p[1] - goal[1]) < 12); return k > 0 ? r.slice(0, k + 1) : r; });
 }
 // The line through a land map: the way in, each stop, and the winding stretch between them.
