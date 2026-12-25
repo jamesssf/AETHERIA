@@ -39,11 +39,12 @@ const PALETTES = {
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
 const WORLD_SPOTS = { greenreach: [234, 556], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
+const LABEL_SIDE = { stormspire: ['', '', '', 'r', 'l', 'r'] };   // names that sit beside their stop instead of under it, to keep the path clear
 const CARAVAN_SPOT = [104, 766], DREAM_SPOT = [150, 146];
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 696], [1107, 212]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
-  stormspire: [[265, 640], [655, 665], [805, 475], [995, 325], [683, 292], [826, 118]],
+  stormspire: [[1158, 760], [1144, 568], [960, 488], [995, 325], [683, 292], [826, 118]],
   skyhold: [[800, 450]],
 };
 // Where each character's hand is in its art (fraction of width, fraction of height) and the art's width/height ratio.
@@ -554,32 +555,35 @@ function paintTrails(id, trails, dots = []) {
   const g = c.getContext('2d');
   for (const t of trails) {
     if (t.line.length < 2) continue;
-    const one = document.createElement('canvas'); one.width = 1600; one.height = 900; const o = one.getContext('2d'), shape = new Path2D(trailShape(t.line, t.width || (() => 10)));
+    const one = document.createElement('canvas'); one.width = 1600; one.height = 900; const o = one.getContext('2d'), shape = new Path2D(trailShape(t.line, t.width || (() => 15)));
     o.fillStyle = t.dim ? 'rgba(228,234,246,.3)' : 'rgba(255,238,198,.62)'; o.strokeStyle = t.dim ? 'rgba(20,24,32,.32)' : 'rgba(52,32,12,.5)'; o.lineWidth = 2.4; o.lineJoin = 'round'; o.fill(shape); o.stroke(shape);
     o.globalCompositeOperation = 'destination-out';
-    for (const [x, y] of [t.line[0], t.line[t.line.length - 1]]) { const f = o.createRadialGradient(x, y, 4, x, y, t.fade || 46); f.addColorStop(0, '#000'); f.addColorStop(0.35, 'rgba(0,0,0,.72)'); f.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = f; o.fillRect(x - 60, y - 60, 120, 120); }
+    for (const [k, [x, y]] of [t.line[0], t.line[t.line.length - 1]].entries()) { const f = o.createRadialGradient(x, y, 2, x, y, t.wet && t.wet[k] ? 30 : 46); f.addColorStop(0, '#000'); f.addColorStop(0.35, 'rgba(0,0,0,.72)'); f.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = f; o.fillRect(x - 60, y - 60, 120, 120); }
     g.drawImage(one, 0, 0);
   }
   g.globalCompositeOperation = 'destination-out'; g.fillStyle = g.strokeStyle = '#000';
-  if (TRAIL_WATER[id]) { const w = new Path2D(TRAIL_WATER[id]); g.fill(w); g.lineJoin = 'round'; for (const n of [4, 9, 15, 22, 30]) { g.globalAlpha = 0.3; g.lineWidth = n; g.stroke(w); } g.globalAlpha = 1; }
+  if (TRAIL_WATER[id]) {   // whole at the shoreline, gone a few steps out
+    const deep = document.createElement('canvas'); deep.width = 1600; deep.height = 900; const e = deep.getContext('2d'), w = new Path2D(TRAIL_WATER[id]); e.fill(w); e.globalCompositeOperation = 'destination-out'; e.lineJoin = 'round';
+    for (const n of [4, 9, 15, 22, 30]) { e.globalAlpha = .36; e.lineWidth = n; e.stroke(w); } g.drawImage(deep, 0, 0);
+  }
   if (TRAIL_HIDE[id]) g.fill(new Path2D(TRAIL_HIDE[id]));
   g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff2d2';
   for (const d of dots) d.forEach(([x, y], i) => { g.globalAlpha = 0.62 - i * 0.17; g.beginPath(); g.ellipse(x, y, 4.6 - i * 0.6, 3.2 - i * 0.4, 0, 0, 6.283); g.fill(); });
 }
 // Footprints along the way you have come, up to the place you are working on. New ones walk in a step at a time.
-function footprints(id, lines) {
+function footprints(id, lines, size = () => 1) {
   const under = app.querySelector('.trails'); if (!under) return;
   const c = document.createElement('canvas'); c.className = 'trails'; c.width = 1600; c.height = 900; under.after(c); const g = c.getContext('2d'), steps = [];
   const m = document.createElement('canvas'); m.width = 400; m.height = 225; const q = m.getContext('2d', { willReadFrequently: true }); q.scale(.25, .25); q.strokeStyle = q.fillStyle = '#000'; q.lineWidth = 16;
   if (TRAIL_WATER[id]) { const w = new Path2D(TRAIL_WATER[id]); q.fill(w); q.stroke(w); } if (TRAIL_HIDE[id]) q.fill(new Path2D(TRAIL_HIDE[id])); const wet = q.getImageData(0, 0, 400, 225).data;
   for (const line of lines) {
     let L = 0; for (let i = 1; i < line.length; i++) L += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
-    const n = Math.floor((L - 24) / 13); if (n < 2) continue; const pts = alongTrail(line, n, 14 / L);
-    pts.forEach(([x, y], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; if (!wet[(Math.min(224, y >> 2) * 400 + Math.min(399, x >> 2)) * 4 + 3]) steps.push([x, y, Math.atan2(b[1] - a[1], b[0] - a[0]), i % 2 ? 1 : -1]); });
+    if (L < 40) continue; const n = Math.ceil(L), fine = alongTrail(line, n, 0); let side = 1;
+    for (let at = 14; at < n - 8;) { const [x, y] = fine[at], k = size(y), a = fine[Math.max(0, at - 6)], b = fine[Math.min(n - 1, at + 6)]; if (!wet[(Math.min(224, y >> 2) * 400 + Math.min(399, x >> 2)) * 4 + 3]) steps.push([x, y, Math.atan2(b[1] - a[1], b[0] - a[0]), side = -side, k]); at += Math.max(6, Math.round(14 * k)); }
   }
-  const print = ([x, y, a, side], k = 1) => { g.save(); g.translate(x, y); g.rotate(a + side * .12); g.translate(0, side * 3.7); g.globalAlpha = .78 * k; g.fillStyle = '#4a2b12'; g.beginPath(); g.ellipse(1.8, 0, 4, 2.2, 0, 0, 6.283); g.ellipse(-3.9, 0, 1.9, 1.8, 0, 0, 6.283); g.fill(); g.restore(); };
-  const seen = Math.min(steps.length, (S.trod = S.trod || {})[id] || 0); steps.slice(0, seen).forEach(s => print(s)); S.trod[id] = steps.length; save();
-  if (seen >= steps.length) return; if (calmMotion()) return steps.slice(seen).forEach(s => print(s));
+  const print = ([x, y, a, side, k]) => { g.save(); g.translate(x, y); g.rotate(a + side * .12); g.scale(k, k); g.translate(0, side * 3.5); g.globalAlpha = .64; g.fillStyle = '#7a4f28'; g.beginPath(); g.ellipse(1.8, 0, 3.8, 2.1, 0, 0, 6.283); g.ellipse(-3.8, 0, 1.8, 1.7, 0, 0, 6.283); g.fill(); g.restore(); };
+  const seen = Math.min(steps.length, (S.trod = S.trod || {})[id] || 0); steps.slice(0, seen).forEach(print); S.trod[id] = steps.length; save();
+  if (seen >= steps.length) return; if (calmMotion()) return steps.slice(seen).forEach(print);
   let i = seen, t0 = performance.now() + 500; const pace = Math.min(150, 4200 / (steps.length - seen));
   const walkIn = t => { if (!c.isConnected) return; const want = Math.min(steps.length, seen + Math.floor((t - t0) / pace)); while (i < want) print(steps[i++]); if (i < steps.length) requestAnimationFrame(walkIn); }; requestAnimationFrame(walkIn);
 }
@@ -595,15 +599,16 @@ function mapLine(id, stops, upto = stops.length) {
   if (upto === stops.length) out.push(...(legs[stops.length] || []));
   return out;
 }
-function spotSVG({ x, y, label, sub, state, color, idx, here }) {
+function spotSVG({ x, y, label, sub, state, color, idx, here, side }) {
+  const lx = side === 'r' ? x + 50 : side === 'l' ? x - 50 : x, ly = side ? y - 70 : y, an = side === 'r' ? 'start' : side === 'l' ? 'end' : 'middle';
   const locked = state === 'locked', done = state === 'done';
   const fill = locked ? '#3a404d' : done ? color : '#1a2030';
   return `<g class="spot ${here ? 'here ' : ''}${locked ? (S.explore ? 'locked peek' : 'locked') : ''}" data-idx="${idx}" tabindex="0">
     ${glowSVG(x, y, 34, locked ? '#aeb8c9' : color)}
     <g class="ring"><circle class="disc" cx="${x}" cy="${y}" r="34" fill="${fill}" stroke="${locked ? '#6b7280' : color}" stroke-width="5"/>
     <text x="${x}" y="${y + 9}" text-anchor="middle" font-size="25" fill="${done ? '#14200f' : '#f6f1e7'}" style="font-weight:800">${locked ? '&#128274;' : done ? '&#10003;' : idx + 1}</text></g>${selSVG(x, y, 49)}
-    <text class="spot-label" x="${x}" y="${y + 74}" text-anchor="middle" font-size="30">${esc(label)}</text>
-    ${sub ? `<text class="spot-sub" x="${x}" y="${y + 102}" text-anchor="middle" font-size="20">${esc(sub)}</text>` : ''}
+    <text class="spot-label" x="${lx}" y="${ly + 74}" text-anchor="${an}" font-size="30">${esc(label)}</text>
+    ${sub ? `<text class="spot-sub" x="${lx}" y="${ly + 102}" text-anchor="${an}" font-size="20">${esc(sub)}</text>` : ''}
   </g>`;
 }
 
@@ -655,12 +660,13 @@ function renderWorld() {
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
         <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>
       <g class="bubbles">${[[470, 128, 5], [436, 116, 7], [396, 112, 10], [348, 118, 14], [292, 126, 19]].map(([x, y, q], i) => `<circle cx="${x}" cy="${y}" r="${q}" style="animation-delay:${i * .5}s"/>`).join('')}</g>
-      <g class="caravan dream" data-act="dream" tabindex="0" role="button" aria-label="The Dream: practice any move">
+      <g class="caravan dream" data-act="dream" tabindex="0" role="button" aria-label="Dream: practice any move">
         <g class="aircloud"><g opacity=".86">${[[-66, 12, 36], [-38, -26, 40], [8, -40, 42], [50, -18, 40], [70, 16, 32], [36, 36, 38], [-10, 40, 38], [-46, 34, 34], [0, 0, 60]].map(([x, y, q]) => `<circle class="puff" cx="${dx + x}" cy="${dy + y}" r="${q}"/>`).join('')}</g>
-        <image href="${artFile('boss-aurex')}" x="${dx - 44}" y="${dy - 44}" width="88" height="88"/></g>${selSVG(dx, dy, 60)}
-        <text class="spot-label" x="${dx}" y="${dy + 100}" text-anchor="middle" font-size="24">The Dream</text><text class="spot-sub" x="${dx}" y="${dy + 124}" text-anchor="middle" font-size="18">Practice any move</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
+        <defs><radialGradient id="dreamfade"><stop offset=".45" stop-color="#fff"/><stop offset=".78" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="dreammask" maskUnits="userSpaceOnUse" x="${dx - 70}" y="${dy - 60}" width="140" height="120"><ellipse cx="${dx}" cy="${dy}" rx="66" ry="54" fill="url(#dreamfade)"/></mask></defs>
+        <image href="${artFile('boss-aurex')}" x="${dx - 74}" y="${dy - 74}" width="148" height="148" mask="url(#dreammask)"/></g>${selSVG(dx, dy, 60)}
+        <text class="spot-label" x="${dx}" y="${dy + 100}" text-anchor="middle" font-size="24">Dream</text><text class="spot-sub" x="${dx}" y="${dy + 124}" text-anchor="middle" font-size="18">Practice any move</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); paintTrails('world', WORLD_TRAIL.runs.map(line => ({ line, width: () => 8 })), WORLD_TRAIL.dots); footprints('world', worldWalked(here)); stirMap('world');
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); paintTrails('world', WORLD_TRAIL.runs.map((line, i) => ({ line, wet: WORLD_TRAIL.wet[i], width: () => 13 })), WORLD_TRAIL.dots); footprints('world', worldWalked(here)); stirMap('world');
   wireTopbar(app, null);
   app.querySelector('[data-act=shop]').onclick = () => go('shop'); app.querySelector('[data-act=dream]').onclick = () => go('dream');
   app.querySelectorAll('.spot').forEach(g => {
@@ -680,7 +686,7 @@ function renderContinent() {
     const unlocked = biomeUnlocked(ci, bi);
     const state = !unlocked ? 'locked' : S.freed[b.id] ? 'done' : 'open';
     const total = b.nodes.length + b.boss.phases.length;
-    return { x: pos[bi][0], y: pos[bi][1], label: b.name, sub: `${doneCount(b) + phasesDone(b)}/${total}`, state, color: c.color, idx: bi, here: !!here && here.ci === ci && here.bi === bi };
+    return { x: pos[bi][0], y: pos[bi][1], label: b.name, sub: `${doneCount(b) + phasesDone(b)}/${total}`, state, color: c.color, idx: bi, side: (LABEL_SIDE[c.id] || [])[bi], here: !!here && here.ci === ci && here.bi === bi };
   });
   const freedUpTo = spots.filter(s => s.state !== 'locked').length;
   const pts = spots.map(s => [s.x, s.y]);
@@ -801,7 +807,11 @@ function renderBiome() {
   // On wide screens the painting sits inside the same frame as the nodes, so they stay on its trail at any window size.
   if (!tall) { $('#bg').classList.add('backdrop'); $('#bg').style.filter = `${filter === 'none' ? '' : filter + ' '}blur(22px) brightness(.6)`; }
   dressToken();
-  if (!tall) paintTrails(b.id, [{ line: trailLine, width: y => 13 * (0.42 + 0.58 * Math.min(1, y / 860)) }]);
+  if (!tall) paintTrails(b.id, [{ line: trailLine, width: y => 21 * (0.46 + 0.54 * Math.min(1, y / 860)) }]);
+  if (!tall && !areaLocked) {   // footprints up to the move you're on, or all the way once the boss has fallen
+    const fine = alongTrail(trailLine, 300, 0), to = fine.reduce((m, p, i) => { const d = Math.hypot(p[0] - tokenAt[0], p[1] - tokenAt[1]); return d < m[0] ? [d, i] : m; }, [1e9, 299])[1];
+    footprints(b.id, [b.nodes.length || freed ? (freed ? trailLine : fine.slice(0, to + 1)) : []], y => 1.3 * (0.46 + 0.54 * Math.min(1, y / 860)));
+  }
   if (!tall) bringToLife(b, { cp, filter, freed, at: tokenAt, trail: trailLine, boss: [bx, by], pts, color: c.color });
   wireTopbar(app, () => (c.biomes.length === 1 ? go('world') : go('continent', { ci })));
   app.querySelectorAll('.node').forEach(g => {
@@ -1460,7 +1470,7 @@ function dreamMoves() {
 function renderDream() {
   const kinds = DREAM_KINDS.filter(([k]) => !k || MOVES.some(x => !x.boss && ((x.m.tg || {}).type || []).includes(k)));
   app.innerHTML = `<div class="screen shop dreamscreen"><div class="bg" id="bg"></div><div class="frame dreamfx"></div>
-    <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Dream</div><p>Aurex dreams every move ever danced. Nothing is locked here. Pick one and dance it.</p></div>
+    <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">Dream</div><p>Aurex dreams every move ever danced. Nothing is locked here. Pick one and dance it.</p></div>
       <button class="btn" data-act="surprise">Surprise me</button><button class="btn primary" data-act="trainall">Train this list</button></div>
       <div class="tabs">${[['', 'All lands'], ...DATA.map((c, i) => [i, c.name]).filter(([i]) => MOVES.some(x => !x.boss && x.ci === i)), ...(learnedMoves().length ? [['mine', 'Moves I know']] : [])].map(([k, t]) => `<button class="tab ${String(k) === String(dreamt.land) ? 'on' : ''}" data-land="${k}">${t}</button>`).join('')}<input id="dq" type="search" placeholder="Search moves" value="${esc(dreamt.q)}"></div>
       <div class="tabs kinds">${kinds.map(([k, t]) => `<button class="tab ${k === dreamt.kind ? 'on' : ''}" data-kind="${k}">${t}</button>`).join('')}</div>
@@ -1478,12 +1488,12 @@ function renderDream() {
   app.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { dreamt.kind = b.dataset.kind; app.querySelectorAll('[data-kind]').forEach(x => x.classList.toggle('on', x === b)); list.scrollTop = 0; fill(); });
   $('#dq').oninput = e => { dreamt.q = e.target.value; fill(); };
   app.querySelector('[data-act=surprise]').onclick = () => { const xs = dreamMoves(); if (xs.length) openDream(xs, Math.floor(Math.random() * xs.length)); };
-  app.querySelector('[data-act=trainall]').onclick = () => { unlockAudio(); startTraining(dreamMoves(), 'The Dream'); };
+  app.querySelector('[data-act=trainall]').onclick = () => { unlockAudio(); startTraining(dreamMoves(), 'Dream'); };
 }
 function openDream(xs, i, tab = 0) {
   const x = xs[i], n = x.m, b = DATA[x.ci].biomes[x.bi], open = biomeUnlocked(x.ci, x.bi), st = starsOf(x.key), vids = [{ label: 'Demo', id: n.v }].concat((n.tut || []).map((t, k) => ({ label: n.tut.length > 1 ? `Full tutorial ${k + 1}` : 'Full tutorial', id: t[0] }))), cur = vids[tab] || vids[0];
   const m = modal(`
-    <div class="modal-head"><div class="headtext"><div class="kicker">The Dream · ${esc(b.name)} · ${i + 1} of ${xs.length}</div><h2>${esc(n.t)}</h2></div>
+    <div class="modal-head"><div class="headtext"><div class="kicker">Dream · ${esc(b.name)} · ${i + 1} of ${xs.length}</div><h2>${esc(n.t)}</h2></div>
       ${vids.length > 1 ? `<div class="tabs">${vids.map((v, k) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${v.label}</button>`).join('')}</div>` : ''}<div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
     ${videoHTML(cur.id, n.t)}
     <div class="modal-foot pfoot"><div class="fl"><button class="btn small" data-act="prev" ${i ? '' : 'disabled'}>&#8592; Prev</button><button class="btn small" data-act="next" ${i < xs.length - 1 ? '' : 'disabled'}>Next &#8594;</button></div>
