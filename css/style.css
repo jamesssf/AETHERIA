@@ -370,6 +370,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- the caravan ---------- */
 .caravan { cursor: pointer; }
+.dancer { position: absolute; left: 0; top: 0; pointer-events: none; }
+.card .art canvas { width: 100%; height: 100%; }
 .caravan .rockcart { transform-box: fill-box; transform-origin: 50% 100%; animation: cart 4s ease-in-out infinite; }
 .caravan:hover .rockcart { filter: brightness(1.12); }
 @keyframes cart { 0%, 100% { transform: rotate(-.7deg); } 50% { transform: rotate(.9deg); } }
@@ -448,3 +450,17 @@ html:not(.kb) .pulse-target .ring, html:not(.kb) .spot.here .ring { transform: s
 .warden:not(.free) image { animation: frost 4.5s ease-in-out infinite alternate; }
 @keyframes frost { from { opacity: .84; } to { opacity: 1; } }
 .trails { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* the Dream: a thought bubble drifting up from the sleeping dragon */
+.dream { cursor: pointer; } .dream .puff { fill: #efe6fb; } .bubbles { pointer-events: none; } .bubbles circle { fill: #f4ecff; opacity: .15; animation: bubble 3.6s ease-in-out infinite; }
+@keyframes bubble { 0%, 100% { opacity: .2; } 45% { opacity: .85; } }
+.aircloud { animation: aircloud 6s ease-in-out infinite alternate; } @keyframes aircloud { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
+.dream:hover .aircloud { filter: brightness(1.12); }
+.dreamscreen .bg { filter: brightness(.62) saturate(1.1) hue-rotate(8deg) blur(3px); transform: scale(1.03); }
+.dreamscreen .shoppanel { left: 5vw; right: 5vw; width: auto; background: rgba(28,20,48,.86); } .dreamscreen .shophead p { min-height: 0; }
+.dreamscreen .tab.on { background: rgba(197,138,240,.28); border-color: #c58af0; color: #fff; } .dreamscreen .tabs { align-items: center; }
+#dq { margin-left: auto; background: rgba(255,255,255,.07); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; width: min(230px, 40vw); }
+.dreamlist { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 9px; padding: 6px; align-content: start; }
+.dreamlist h3 { grid-column: 1 / -1; margin: 10px 0 0; font-family: var(--display); font-size: 18px; color: #dcc4ff; } .dreamlist h3:first-child { margin-top: 0; }
+.dreamt { text-align: left; background: rgba(255,255,255,.055); border: 1.5px solid var(--line); border-radius: 13px; padding: 11px 14px; font-size: 14.5px; line-height: 1.25; display: flex; gap: 10px; align-items: center; justify-content: space-between; } .dreamt b { font-weight: 700; } .dreamt span { color: var(--gold); white-space: nowrap; }
+.dreamt:hover { background: rgba(197,138,240,.2); border-color: #c58af0; }
+.charpick .card { flex: 0 1 420px; } .charpick .card .art { height: clamp(110px, calc(100vh - 330px), 400px); }

@@ -69,3 +69,7 @@ python3 -m http.server 8000
 - `tools/trace_trails.py` writes `js/trails.js`: the footpath through every painting and the winding routes on the land maps.
 - `tools/animate_maps.py` makes the world and land map moving parts (floating isle, clouds, windmills, whirls) from `art-src/`.
 - `tools/render_cyclone.py` renders the turning funnel, cloud ring and prayer flags.
+
+### The dancing characters
+- `art-src/pose-*.jpg` (arms-out paintings) are cut into a body and two bendable arms by `tools/build_rig.py`, which also fits every move in `motion/` to each character. `js/dance.js` draws them.
+- To add a move: trace a front-on clip to an .npz of pose joints and staff line, run `tools/trace_motion.py` to make a loop in `motion/`, then `tools/build_rig.py`.

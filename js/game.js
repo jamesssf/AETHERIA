@@ -38,8 +38,8 @@ const PALETTES = {
   world: ['#cfe7ef', '#5f97b8', '#6f9f7e', '#4b7c68', '#2d5160'],
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
-const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
-const CARAVAN_SPOTS = { greenreach: [98, 740], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [872, 412] };
+const WORLD_SPOTS = { greenreach: [234, 556], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
+const CARAVAN_SPOT = [104, 766], DREAM_SPOT = [150, 146];
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 696], [1107, 212]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
@@ -50,6 +50,10 @@ const BIOME_SPOTS = {
 const CHAR_HAND = { tinker: [0.88, 0.544, 0.358], monk: [0.905, 0.535, 0.378], ranger: [0.93, 0.523, 0.486] };
 function tokenSVG([nx, ny], k = 1, gap = 96) {
   const id = S.char || 'ranger', [fx, fy, ar] = CHAR_HAND[id] || CHAR_HAND.ranger;
+  if (typeof Dance !== 'undefined' && Dance.has(id)) {   // the stage the dancer stands on; the canvas itself follows this box
+    const H = 156 * k, W = H * Dance.VIEW.x / Dance.VIEW.y, cx = nx - (gap + 18) * k < 66 * k ? nx + 112 * k : nx - (gap + 18) * k;
+    return `<g class="token"><rect id="tokbox" x="${cx - W / 2}" y="${ny + 20 * k - H * Dance.VIEW.foot / Dance.VIEW.y}" width="${W}" height="${H}" fill="none"/></g>`;
+  }
   const h = 130 * k, w = h * ar, x = nx - gap * k - w < 8 ? nx + 44 * k : nx - gap * k - w, y = ny - h + 20 * k;
   const hx = x + fx * w, hy = y + fy * h, sl = h * 0.95;
   const ch = CHARACTERS.find(c => c.id === id) || CHARACTERS[0], st = STAFFS.find(z => z.id === S.staff) || STAFFS[0];
@@ -166,10 +170,10 @@ function dye(d, w, where, [h, s, l]) {
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const lookKey = (code, L = looks()) => /^char-/.test(code) ? (L.outfit ? code + '+' + L.outfit : '') : /^staff-/.test(code) ? (L.finish || L.glow ? `${code}+${L.finish || ''}+${L.glow || ''}` : '') : '';
 async function paintLook(code, L) {
-  const img = await loadImg(await loadArt(code, true)), c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight, g = c.getContext('2d', { willReadFrequently: true });
+  const img = await loadImg(/^rig-/.test(code) ? artFile(code) : await loadArt(code, true)), c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight, g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h), p = d.data;
-  if (/^char-/.test(code)) {
-    const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.drawImage(await loadImg(artFile('dye-' + code.slice(5))), 0, 0, w, h); const md = mg.getImageData(0, 0, w, h).data;
+  if (/^(char|rig)-/.test(code)) {
+    const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.drawImage(await loadImg(artFile('dye-' + code.replace('char-', ''))), 0, 0, w, h); const md = mg.getImageData(0, 0, w, h).data;
     dye(d, w, i => md[i] / 255, shopItem('outfit', L.outfit)[3]);
   } else {
     const glow = L.glow && shopItem('glow', L.glow)[3], fin = L.finish && shopItem('finish', L.finish)[3], hue = a => glow.h2 === undefined ? glow.h : glow.h + (glow.h2 - glow.h) * a;
@@ -180,7 +184,7 @@ async function paintLook(code, L) {
       const l = (mx + mn) / 510, q = hslRGB(hue(Math.min(1, Math.abs(y - h / 2) / (h * .2))), glow.s ?? .95, Math.min(.84, .2 + l * .68)); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2];
     }
     g.putImageData(d, 0, 0);
-    if (glow) {   // light around the tips and a trail behind them, drawn behind the staff; it turns with the staff
+    if (glow && !L.still) {   // light around the tips and a trail behind them, drawn behind the staff; it turns with the staff
       g.globalCompositeOperation = 'destination-over'; const R = w * .425, mid = w / 2, span = glow.span || 1.15, r = rng(L.glow), col = (a, al, li = .6) => { const q = hslRGB(hue(a), glow.s ?? .95, li); return `rgba(${q.map(Math.round)},${al})`; };
       for (const end of [0, Math.PI]) {
         for (let k = 0; k < (glow.dust || 0); k++) { const a = r() * span * 1.05, rr = R + (r() - .5) * w * .15, x = mid + Math.cos(end - a) * rr, y = mid + Math.sin(end - a) * rr, z = (1 + r() * 4.5) * (1 - a / span * .5); g.fillStyle = `rgba(255,255,255,${.95 - a / span * .6})`; g.beginPath(); g.moveTo(x, y - z * 2); g.lineTo(x + z * .5, y - z * .5); g.lineTo(x + z * 2, y); g.lineTo(x + z * .5, y + z * .5); g.lineTo(x, y + z * 2); g.lineTo(x - z * .5, y + z * .5); g.lineTo(x - z * 2, y); g.lineTo(x - z * .5, y - z * .5); g.fill(); }
@@ -354,13 +358,13 @@ const combosUnlocked = () => S.unlockAll || !!S.freed.bridgewood;
 /* ---------------- navigation ---------------- */
 function go(screen, extra = {}) { tryOn = null; stopTraining(); cancelAnimationFrame(journeyRaf); view = Object.assign({ screen }, extra); hideHover(); render(); }
 function render() {
-  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, journey: renderJourney, wake: renderWake, shop: renderShop }[view.screen];
+  const fn = { title: renderTitle, character: renderCharacter, staff: renderStaff, intro: renderIntro, world: renderWorld, continent: renderContinent, biome: renderBiome, train: renderTrain, combos: renderCombos, dream: renderDream, journey: renderJourney, wake: renderWake, shop: renderShop }[view.screen];
   const key = [view.screen, view.ci, view.bi, view.i, view.j, view.stage].join('/');
   if (view.screen !== 'intro') app.style.backgroundImage = '';
   fn();
   if (key === lastScreen) app.querySelector('.screen')?.classList.add('nofade');
   lastScreen = key;
-  Music.setScene(view.screen === 'title' ? 'title' : { intro: 'prologue', journey: 'voyage', wake: 'awakening', shop: 'caravan' }[view.screen] || null);
+  Music.setScene(view.screen === 'title' ? 'title' : { intro: 'prologue', journey: 'voyage', wake: 'awakening', shop: 'caravan', dream: 'awakening' }[view.screen] || null);
 }
 let lastScreen = '';
 // Closing a popup without its close button (a win, a jump elsewhere) must also lift the "video playing" pause,
@@ -436,13 +440,14 @@ function renderCharacter() {
     <div class="head"><h1>Choose your flow artist</h1><div class="muted">Your choice is cosmetic. Every path through Rotara is the same.</div></div>
     <div class="cards">${CHARACTERS.map(c => `
       <button class="card ${c.id === pick ? 'selected' : ''}" data-id="${c.id}">
-        <div class="art"><img data-char="${c.id}" src="${charSVG(c)}" alt=""></div>
+        <div class="art">${typeof Dance !== 'undefined' && Dance.has(c.id) ? `<canvas data-dance="${c.id}"></canvas>` : `<img data-char="${c.id}" src="${charSVG(c)}" alt="">`}</div>
         <div class="name">${c.name}</div><div class="desc">${c.desc}</div>
       </button>`).join('')}</div>
     <div class="select-footer">
       <button class="btn primary" data-act="next">Choose your staff &#8594;</button>
     </div></div>`;
   app.querySelectorAll('[data-char]').forEach(img => applyArt(img, 'char-' + img.dataset.char, { key: true, attr: 'src' }));
+  app.querySelectorAll('[data-dance]').forEach(cv => Dance.mount(cv, () => danceLook(cv.dataset.dance, true)));
   let sel = pick;
   app.querySelectorAll('.card').forEach(card => card.onclick = () => {
     sel = card.dataset.id; app.querySelectorAll('.card').forEach(c => c.classList.toggle('selected', c === card));
@@ -561,6 +566,28 @@ function paintTrails(id, trails, dots = []) {
   g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff2d2';
   for (const d of dots) d.forEach(([x, y], i) => { g.globalAlpha = 0.62 - i * 0.17; g.beginPath(); g.ellipse(x, y, 4.6 - i * 0.6, 3.2 - i * 0.4, 0, 0, 6.283); g.fill(); });
 }
+// Footprints along the way you have come, up to the place you are working on. New ones walk in a step at a time.
+function footprints(id, lines) {
+  const under = app.querySelector('.trails'); if (!under) return;
+  const c = document.createElement('canvas'); c.className = 'trails'; c.width = 1600; c.height = 900; under.after(c); const g = c.getContext('2d'), steps = [];
+  const m = document.createElement('canvas'); m.width = 400; m.height = 225; const q = m.getContext('2d', { willReadFrequently: true }); q.scale(.25, .25); q.strokeStyle = q.fillStyle = '#000'; q.lineWidth = 16;
+  if (TRAIL_WATER[id]) { const w = new Path2D(TRAIL_WATER[id]); q.fill(w); q.stroke(w); } if (TRAIL_HIDE[id]) q.fill(new Path2D(TRAIL_HIDE[id])); const wet = q.getImageData(0, 0, 400, 225).data;
+  for (const line of lines) {
+    let L = 0; for (let i = 1; i < line.length; i++) L += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    const n = Math.floor((L - 24) / 13); if (n < 2) continue; const pts = alongTrail(line, n, 14 / L);
+    pts.forEach(([x, y], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; if (!wet[(Math.min(224, y >> 2) * 400 + Math.min(399, x >> 2)) * 4 + 3]) steps.push([x, y, Math.atan2(b[1] - a[1], b[0] - a[0]), i % 2 ? 1 : -1]); });
+  }
+  const print = ([x, y, a, side], k = 1) => { g.save(); g.translate(x, y); g.rotate(a + side * .12); g.translate(0, side * 3.7); g.globalAlpha = .78 * k; g.fillStyle = '#4a2b12'; g.beginPath(); g.ellipse(1.8, 0, 4, 2.2, 0, 0, 6.283); g.ellipse(-3.9, 0, 1.9, 1.8, 0, 0, 6.283); g.fill(); g.restore(); };
+  const seen = Math.min(steps.length, (S.trod = S.trod || {})[id] || 0); steps.slice(0, seen).forEach(s => print(s)); S.trod[id] = steps.length; save();
+  if (seen >= steps.length) return; if (calmMotion()) return steps.slice(seen).forEach(s => print(s));
+  let i = seen, t0 = performance.now() + 500; const pace = Math.min(150, 4200 / (steps.length - seen));
+  const walkIn = t => { if (!c.isConnected) return; const want = Math.min(steps.length, seen + Math.floor((t - t0) / pace)); while (i < want) print(steps[i++]); if (i < steps.length) requestAnimationFrame(walkIn); }; requestAnimationFrame(walkIn);
+}
+// How far across the world the footprints reach: to the land you're in, or all the way once everything is free.
+function worldWalked(here) {
+  if (!here) return WORLD_TRAIL.runs; const runs = WORLD_TRAIL.runs, last = [2, 7, 9, runs.length - 1][here.ci], goal = WORLD_SPOTS[DATA[here.ci].id];
+  return runs.slice(0, last + 1).map((r, i) => { if (i < last) return r; const k = r.findIndex(p => Math.hypot(p[0] - goal[0], p[1] - goal[1]) < 12); return k > 0 ? r.slice(0, k + 1) : r; });
+}
 // The line through a land map: the way in, each stop, and the winding stretch between them.
 function mapLine(id, stops, upto = stops.length) {
   const legs = MAP_TRAILS[id] || [], out = [...(legs[0] || [])];
@@ -587,7 +614,22 @@ function frameHTML(imgId, fallback, filter = '') {
 }
 function stirMap(id) { const f = app.querySelector('.frame'); FX.sprites(f, 'map-' + id, 1, 'none', artFile); FX.canvas(f, 'map-' + id, 1); }
 function hereToken(pos) { return pos ? tokenSVG([pos[0], pos[1] + 14], 0.92, 112) : ''; }
+// The cut-out body and the staff, in the colours being worn. Fills in as the pictures arrive.
+const danceArt = {};
+function danceLook(id, plain) {
+  const L = plain ? {} : looks(), st = S.staff || 'oakheart', kb = `rig-${id}+${L.outfit || ''}`, ks = `staff-${st}+${L.finish || ''}+${L.glow || ''}`;
+  const get = (key, make) => { if (!(key in danceArt)) { danceArt[key] = null; make().then(loadImg).then(im => { danceArt[key] = im; }).catch(() => {}); } return danceArt[key]; };
+  const body = get(kb, () => L.outfit ? paintLook('rig-' + id, L) : Promise.resolve(artFile('rig-' + id))), stick = get(ks, () => L.finish || L.glow ? paintLook('staff-' + st, { finish: L.finish, glow: L.glow, still: true }) : loadArt('staff-' + st, true));
+  if (body) danceLook.body = body; if (stick) danceLook.stick = stick;   // while a new colour is being mixed, keep wearing the last one
+  return { id, body: body || (danceLook.id === id && !plain ? danceLook.body : null), stick: stick || (plain ? null : danceLook.stick), _: danceLook.id = id };
+}
 function dressToken() {
+  const box = $('#tokbox');
+  if (box) {
+    const host = box.closest('.map-wrap, .shopstage'); if (host.querySelector('.dancer')) return;
+    const c = document.createElement('canvas'); c.className = 'dancer'; host.appendChild(c); let was = '';
+    return Dance.mount(c, () => danceLook(S.char || 'ranger'), () => { const b = box.getBoundingClientRect(), h = host.getBoundingClientRect(), now = `width:${b.width.toFixed(1)}px;height:${b.height.toFixed(1)}px;transform:translate(${(b.left - h.left).toFixed(1)}px,${(b.top - h.top).toFixed(1)}px)`; if (now !== was) c.style.cssText = was = now; });
+  }
   if (!$('#token')) return;
   applyArt($('#token'), 'char-' + (S.char || 'ranger'), { key: true, attr: 'href' });
   applyArt($('#tokstaff'), 'staff-' + (S.staff || 'oakheart'), { key: true, attr: 'href' });
@@ -602,7 +644,7 @@ function renderWorld() {
     const state = !unlocked ? 'locked' : S.freed[last.id] ? 'done' : 'open';
     return { x, y, label: c.name, sub: `${c.level} · ${st.done}/${st.total}`, state, color: c.color, idx: ci, here: !!here && here.ci === ci };
   });
-  const land = here ? here.ci : DATA.length - 1, [vx, vy] = CARAVAN_SPOTS[DATA[land].id];   // the merchant travels to whichever land you're in
+  const [vx, vy] = CARAVAN_SPOT, [dx, dy] = DREAM_SPOT;
   const pts = spots.map(s => [s.x, s.y]);
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
@@ -611,11 +653,16 @@ function renderWorld() {
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
-        <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
+        <text class="spot-label" x="${vx}" y="${vy + 88}" text-anchor="middle" font-size="24">Caravan</text><text class="spot-sub" x="${vx}" y="${vy + 112}" text-anchor="middle" font-size="18">${wallet()} XP to spend</text></g>
+      <g class="bubbles">${[[470, 128, 5], [436, 116, 7], [396, 112, 10], [348, 118, 14], [292, 126, 19]].map(([x, y, q], i) => `<circle cx="${x}" cy="${y}" r="${q}" style="animation-delay:${i * .5}s"/>`).join('')}</g>
+      <g class="caravan dream" data-act="dream" tabindex="0" role="button" aria-label="The Dream: practice any move">
+        <g class="aircloud"><g opacity=".86">${[[-66, 12, 36], [-38, -26, 40], [8, -40, 42], [50, -18, 40], [70, 16, 32], [36, 36, 38], [-10, 40, 38], [-46, 34, 34], [0, 0, 60]].map(([x, y, q]) => `<circle class="puff" cx="${dx + x}" cy="${dy + y}" r="${q}"/>`).join('')}</g>
+        <image href="${artFile('boss-aurex')}" x="${dx - 44}" y="${dy - 44}" width="88" height="88"/></g>${selSVG(dx, dy, 60)}
+        <text class="spot-label" x="${dx}" y="${dy + 100}" text-anchor="middle" font-size="24">The Dream</text><text class="spot-sub" x="${dx}" y="${dy + 124}" text-anchor="middle" font-size="18">Practice any move</text></g>${hereToken(here && WORLD_SPOTS[DATA[here.ci].id])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); paintTrails('world', WORLD_TRAIL.runs.map(line => ({ line, width: () => 8 })), WORLD_TRAIL.dots); stirMap('world');
+  applyArt($('#bg'), 'map-world'); applyArt($('#mapimg'), 'map-world'); $('#bg').classList.add('backdrop'); dressToken(); paintTrails('world', WORLD_TRAIL.runs.map(line => ({ line, width: () => 8 })), WORLD_TRAIL.dots); footprints('world', worldWalked(here)); stirMap('world');
   wireTopbar(app, null);
-  app.querySelector('.caravan').onclick = () => go('shop');
+  app.querySelector('[data-act=shop]').onclick = () => go('shop'); app.querySelector('[data-act=dream]').onclick = () => go('dream');
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
       const ci = +g.dataset.idx;
@@ -644,7 +691,7 @@ function renderContinent() {
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG(c.id, PALETTES[c.id]))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
       ${spots.map(spotSVG).join('')}${hereToken(here && here.ci === ci && pos[here.bi])}
     </svg></div></div>`;
-  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); paintTrails(c.id, [{ line: mapLine(c.id, pts), dim: true }, { line: mapLine(c.id, pts, freedUpTo) }]); stirMap(c.id);
+  applyArt($('#bg'), 'map-' + c.id); applyArt($('#mapimg'), 'map-' + c.id); $('#bg').classList.add('backdrop'); dressToken(); paintTrails(c.id, [{ line: mapLine(c.id, pts), dim: true }, { line: mapLine(c.id, pts, freedUpTo) }]); footprints(c.id, continentUnlocked(ci) ? [mapLine(c.id, pts, here && here.ci === ci ? here.bi + 1 : pts.length)] : []); stirMap(c.id);
   wireTopbar(app, () => go('world'));
   app.querySelectorAll('.spot').forEach(g => {
     const open = () => {
@@ -1401,6 +1448,52 @@ function renderShop() {
   app.querySelector('[data-act=back]').onclick = () => go('world');
 }
 /* ---------------- the ending ---------------- */
+/* ---------------- the Dream: every move, any time ---------------- */
+// Aurex dreams every move ever danced, so here nothing is locked. Filters are remembered while you wander.
+const DREAM_KINDS = [['', 'Every kind'], ['Roll', 'Rolls'], ['Spin', 'Spins'], ['Turn', 'Turns'], ['Weave', 'Weaves'], ['Pivot', 'Pivots'], ['Bridge', 'Bridges'], ['Rewind / trap', 'Traps'], ['Transition', 'Transitions']];
+let dreamt = { land: '', kind: '', q: '' };
+function dreamMoves() {
+  const words = dreamt.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return MOVES.filter(x => !x.boss && (dreamt.land === '' || (dreamt.land === 'mine' ? isDone(x.key) : x.ci === +dreamt.land)) && (!dreamt.kind || ((x.m.tg || {}).type || []).includes(dreamt.kind))
+    && words.every(w => (x.m.t + ' ' + DATA[x.ci].biomes[x.bi].name).toLowerCase().includes(w)));
+}
+function renderDream() {
+  const kinds = DREAM_KINDS.filter(([k]) => !k || MOVES.some(x => !x.boss && ((x.m.tg || {}).type || []).includes(k)));
+  app.innerHTML = `<div class="screen shop dreamscreen"><div class="bg" id="bg"></div><div class="frame dreamfx"></div>
+    <div class="shoppanel"><div class="shophead"><button class="iconbtn" data-act="back" aria-label="Back">&#8592;</button><div><div class="kicker">The Dream</div><p>Aurex dreams every move ever danced. Nothing is locked here. Pick one and dance it.</p></div>
+      <button class="btn" data-act="surprise">Surprise me</button><button class="btn primary" data-act="trainall">Train this list</button></div>
+      <div class="tabs">${[['', 'All lands'], ...DATA.map((c, i) => [i, c.name]).filter(([i]) => MOVES.some(x => !x.boss && x.ci === i)), ...(learnedMoves().length ? [['mine', 'Moves I know']] : [])].map(([k, t]) => `<button class="tab ${String(k) === String(dreamt.land) ? 'on' : ''}" data-land="${k}">${t}</button>`).join('')}<input id="dq" type="search" placeholder="Search moves" value="${esc(dreamt.q)}"></div>
+      <div class="tabs kinds">${kinds.map(([k, t]) => `<button class="tab ${k === dreamt.kind ? 'on' : ''}" data-kind="${k}">${t}</button>`).join('')}</div>
+      <div class="dreamlist"></div></div></div>`;
+  applyArt($('#bg'), 'bio-aurex-summit' + (S.freed['aurex-summit'] ? '-awake' : '')); FX.canvas(app.querySelector('.dreamfx'), 'aurex-summit', 1);
+  const list = app.querySelector('.dreamlist');
+  const fill = () => {
+    const xs = dreamMoves(); let area = '';
+    list.innerHTML = xs.map((x, i) => { const b = DATA[x.ci].biomes[x.bi], head = b.name !== area ? `<h3>${esc(area = b.name)}</h3>` : ''; return `${head}<button class="dreamt ${isDone(x.key) ? 'known' : ''}" data-i="${i}"><b>${esc(x.m.t)}</b>${isDone(x.key) ? `<span>${starStr(starsOf(x.key))}</span>` : ''}</button>`; }).join('') || '<p class="muted">No moves match. Try fewer words.</p>';
+    list.querySelectorAll('[data-i]').forEach(b => b.onclick = () => openDream(xs, +b.dataset.i));
+  };
+  fill();
+  app.querySelector('[data-act=back]').onclick = () => go('world');
+  app.querySelectorAll('[data-land]').forEach(b => b.onclick = () => { dreamt.land = b.dataset.land; app.querySelectorAll('[data-land]').forEach(x => x.classList.toggle('on', x === b)); list.scrollTop = 0; fill(); });
+  app.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { dreamt.kind = b.dataset.kind; app.querySelectorAll('[data-kind]').forEach(x => x.classList.toggle('on', x === b)); list.scrollTop = 0; fill(); });
+  $('#dq').oninput = e => { dreamt.q = e.target.value; fill(); };
+  app.querySelector('[data-act=surprise]').onclick = () => { const xs = dreamMoves(); if (xs.length) openDream(xs, Math.floor(Math.random() * xs.length)); };
+  app.querySelector('[data-act=trainall]').onclick = () => { unlockAudio(); startTraining(dreamMoves(), 'The Dream'); };
+}
+function openDream(xs, i, tab = 0) {
+  const x = xs[i], n = x.m, b = DATA[x.ci].biomes[x.bi], open = biomeUnlocked(x.ci, x.bi), st = starsOf(x.key), vids = [{ label: 'Demo', id: n.v }].concat((n.tut || []).map((t, k) => ({ label: n.tut.length > 1 ? `Full tutorial ${k + 1}` : 'Full tutorial', id: t[0] }))), cur = vids[tab] || vids[0];
+  const m = modal(`
+    <div class="modal-head"><div class="headtext"><div class="kicker">The Dream · ${esc(b.name)} · ${i + 1} of ${xs.length}</div><h2>${esc(n.t)}</h2></div>
+      ${vids.length > 1 ? `<div class="tabs">${vids.map((v, k) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${v.label}</button>`).join('')}</div>` : ''}<div class="spacer"></div><button class="iconbtn" data-close aria-label="Close">&#10005;</button></div>
+    ${videoHTML(cur.id, n.t)}
+    <div class="modal-foot pfoot"><div class="fl"><button class="btn small" data-act="prev" ${i ? '' : 'disabled'}>&#8592; Prev</button><button class="btn small" data-act="next" ${i < xs.length - 1 ? '' : 'disabled'}>Next &#8594;</button></div>
+      ${vctlHTML(cur.id)}
+      <div class="fr">${open ? `<div class="rate">${[1, 2, 3].map(k => `<button class="btn small star ${st >= k ? 'on' : ''}" data-star="${k}" title="${STAR_LABELS[k]}">${'&#9733;'.repeat(k)} ${STAR_LABELS[k]}</button>`).join('')}</div>` : `<span class="muted">Dance it freely. You can rate it once you reach ${esc(b.name)}.</span>`}</div></div>`, { cls: 'player', onClose: render });
+  wireVideo(m.root); touch(x.key); save();
+  m.root.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => openDream(xs, i, +t.dataset.tab));
+  m.root.querySelector('[data-act=prev]').onclick = () => openDream(xs, i - 1); m.root.querySelector('[data-act=next]').onclick = () => openDream(xs, i + 1);
+  m.root.querySelectorAll('[data-star]').forEach(q => q.onclick = () => { const k = +q.dataset.star; setStars(x.key, k); toast(!st ? `+${XP_MOVE + 5 * (k - 1)} XP` : k > st ? `${STAR_LABELS[k]}! +${5 * (k - st)} XP` : 'Rating saved.'); openDream(xs, i, tab); });
+}
 function renderWake() {
   const known = MOVES.filter(x => !x.boss && isDone(x.key)).length, flow = MOVES.filter(x => !x.boss && starsOf(x.key) === 3).length;
   app.innerHTML = `<div class="screen wake"><div class="bg wakeback" id="bg0"></div><div class="frame"><div class="artlayer" id="bg"></div><div class="artlayer wakeart" id="bg2"></div><div class="wakelight"></div></div>
