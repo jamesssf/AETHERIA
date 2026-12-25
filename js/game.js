@@ -39,7 +39,7 @@ const PALETTES = {
 };
 // Hotspot positions on the 1600x900 maps. Adjusted to the real art once it arrives.
 const WORLD_SPOTS = { greenreach: [370, 600], tidewild: [1210, 590], stormspire: [1150, 215], skyhold: [570, 215] };
-const CARAVAN_SPOTS = { greenreach: [148, 758], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [860, 330] };
+const CARAVAN_SPOTS = { greenreach: [98, 740], tidewild: [1430, 730], stormspire: [1420, 330], skyhold: [872, 412] };
 const BIOME_SPOTS = {
   greenreach: [[400, 640], [440, 345], [1090, 696], [1107, 212]],
   tidewild: [[225, 425], [425, 300], [680, 215], [990, 275], [1300, 180], [1460, 560], [1185, 715], [780, 700], [300, 640]],
@@ -589,12 +589,11 @@ function renderWorld() {
   });
   const land = here ? here.ci : DATA.length - 1, [vx, vy] = CARAVAN_SPOTS[DATA[land].id];   // the merchant travels to whichever land you're in
   const pts = spots.map(s => [s.x, s.y]);
-  const order = [0, 1, 2, 3].map(i => pts[i]);
   app.innerHTML = `<div class="screen">
     <div class="bg" id="bg" style="background-image:url('${sceneSVG('world', PALETTES.world)}')"></div>
     ${topbar({ title: 'Rotara', sub: 'Choose a land' })}
     <div class="map-wrap">${frameHTML('mapimg', sceneSVG('world', PALETTES.world))}<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      ${behind('world', trailSVG(mapLine('world', order), 'sea', () => 9))}
+      ${WORLD_TRAIL.runs.map(r => trailSVG(r, '', () => 8)).join('')}${WORLD_TRAIL.dots.map(d => d.map(([x, y], i) => `<circle class="footpath" cx="${x}" cy="${y}" r="${5.4 - i * 0.7}" opacity="${1 - i * 0.15}"/>`).join('')).join('')}
       ${spots.map(spotSVG).join('')}
       <g class="caravan" data-act="shop" tabindex="0" role="button" aria-label="Caravan: spend your XP">
         <circle cx="${vx}" cy="${vy - 6}" r="96" fill="#000" opacity="0"/><g class="rockcart"><image href="${artFile('caravan')}" x="${vx - 92}" y="${vy - 74}" width="184" height="132"/></g>${selSVG(vx, vy, 94)}
